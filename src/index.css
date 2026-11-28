@@ -126,13 +126,13 @@ button:disabled {
 
 @keyframes ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.35);
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.28);
   }
   70% {
-    box-shadow: 0 0 0 18px rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 18px rgba(0, 0, 0, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
   }
 }
 
@@ -202,15 +202,15 @@ button:disabled {
   display: grid;
   place-items: center;
   padding: 24px 20px;
-  background: #000;
-  color: #fff;
+  background: #fff;
+  color: #0a0a0a;
   overflow: hidden;
 }
 
 .login-grid {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1.2px);
+  background-image: radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1.2px);
   background-size: 32px 32px;
   -webkit-mask-image: radial-gradient(ellipse at center, #000 20%, transparent 72%);
   mask-image: radial-gradient(ellipse at center, #000 20%, transparent 72%);
@@ -222,7 +222,7 @@ button:disabled {
   border-radius: 50%;
   pointer-events: none;
   filter: blur(40px);
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 65%);
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0) 65%);
 }
 
 .blob-a {
@@ -261,8 +261,8 @@ button:disabled {
   padding: 0 34px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: #000;
+  color: #fff;
   font-weight: 600;
   letter-spacing: -0.01em;
   animation: ring 2.6s ease-out 1.2s infinite;
@@ -281,7 +281,7 @@ button:disabled {
   left: -60%;
   width: 40%;
   height: 100%;
-  background: linear-gradient(100deg, transparent, rgba(0, 0, 0, 0.1), transparent);
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent);
   transform: skewX(-18deg);
   transition: left 0.7s var(--ease);
 }
@@ -305,6 +305,45 @@ button:disabled {
 .login-btn:disabled {
   opacity: 0.6;
   animation: none;
+}
+
+.login-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px calc(22px + env(safe-area-inset-bottom));
+  text-align: center;
+  animation: rise 0.9s var(--ease) 0.3s both;
+}
+
+.login-info {
+  max-width: 420px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.login-links {
+  display: flex;
+  gap: 18px;
+}
+
+.login-links a {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.25s ease;
+}
+
+.login-links a:hover {
+  border-bottom-color: var(--fg);
 }
 
 .notice {
@@ -514,57 +553,26 @@ button:disabled {
 }
 
 .home {
-  padding-top: 20px;
+  padding-top: 8px;
 }
 
-.panel-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 28px;
-  background: #000;
-  color: #fff;
-  min-height: 300px;
-  display: flex;
-  align-items: flex-end;
+.greet {
+  padding: 40px 0 36px;
 }
 
-.hero-grid {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.2) 1px, transparent 1.2px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(ellipse at 80% 20%, #000 10%, transparent 70%);
-  mask-image: radial-gradient(ellipse at 80% 20%, #000 10%, transparent 70%);
-  animation: drift 20s linear infinite;
-}
-
-.blob-c {
-  width: 420px;
-  height: 420px;
-  top: -160px;
-  right: -120px;
-  animation: floatB 16s var(--ease-io) infinite;
-}
-
-.hero-body {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  padding: 28px;
-}
-
-.hero-title {
-  font-size: clamp(44px, 11vw, 88px);
+.greet-title {
+  font-size: clamp(48px, 13vw, 104px);
   line-height: 0.98;
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.055em;
 }
 
-.hero-actions {
-  margin-top: 28px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.greet-title span {
+  display: block;
+}
+
+.greet-name {
+  color: #9a9a9a;
 }
 
 .btn {
@@ -631,7 +639,7 @@ button:disabled {
 }
 
 .tools {
-  margin-top: 14px;
+  margin-top: 0;
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
@@ -977,12 +985,8 @@ button:disabled {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .hero-body {
-    padding: 48px;
-  }
-
-  .panel-hero {
-    min-height: 380px;
+  .greet {
+    padding: 56px 0 44px;
   }
 
   .card {
@@ -1004,7 +1008,7 @@ button:disabled {
   }
 
   .home {
-    padding-top: 28px;
+    padding-top: 24px;
   }
 
   .split {
@@ -1024,9 +1028,6 @@ button:disabled {
     justify-self: end;
   }
 
-  .panel-hero {
-    min-height: 440px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
