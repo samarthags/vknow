@@ -104,18 +104,27 @@ function Login({ onSignIn, busy, error }) {
           <span>{busy ? "Redirecting" : "Continue with Google"}</span>
         </button>
         {!isConfigured && (
-          <p className="notice notice-dark" role="status">
+          <p className="notice" role="status">
             {configFailed
               ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
               : "Supabase is not connected. Add the environment keys to enable sign in."}
           </p>
         )}
         {error && (
-          <p className="notice notice-dark" role="alert">
+          <p className="notice" role="alert">
             {error}
           </p>
         )}
       </div>
+      <footer className="login-foot">
+        <p className="login-info">
+          VKnow Mentorsis is a KCET rank predictor and option entry helper for Karnataka CET students.
+        </p>
+        <nav className="login-links" aria-label="Legal">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </nav>
+      </footer>
     </main>
   );
 }
@@ -185,31 +194,21 @@ function Home({ user, setView }) {
 
   return (
     <div className="container home">
-      <section className="panel-hero rise" style={{ "--d": "0ms" }}>
-        <div className="hero-grid" aria-hidden="true" />
-        <span className="blob blob-c" aria-hidden="true" />
-        <div className="hero-body">
-          <h1 className="hero-title">
+      <section className="greet">
+        <h1 className="greet-title">
+          <span className="rise" style={{ "--d": "0ms" }}>
             Hello,
-            <br />
+          </span>
+          <span className="rise greet-name" style={{ "--d": "110ms" }}>
             {profile.first}
-          </h1>
-          <div className="hero-actions">
-            <button type="button" className="btn btn-light" onClick={() => setView("rank")}>
-              <span>Predict rank</span>
-              <FaArrowRight className="nudge" aria-hidden="true" />
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setView("options")}>
-              <span>Option list</span>
-            </button>
-          </div>
-        </div>
+          </span>
+        </h1>
       </section>
 
       <div className="tools">
         {TOOLS.map((tool, i) => {
           const Icon = tool.icon;
-          const style = { "--d": `${120 + i * 90}ms` };
+          const style = { "--d": `${260 + i * 90}ms` };
           if (!tool.live) {
             return (
               <div key={tool.id} className="tool tool-soon rise" style={style}>
