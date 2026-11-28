@@ -1,19 +1,40 @@
 import { createClient } from "@supabase/supabase-js";
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+function cleanUrl(value) {
+  let v = String(value || "").trim().replace(/^["']|["']$/g, "");
+  if (!v) return "";
+  if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+  return v.replace(/\/+$/, "").replace(/\/(rest|auth)\/v1.*$/i, "");
+}
 
-export const isConfigured = Boolean(url && anonKey);
+function cleanKey(value) {
+  return String(value || "").trim().replace(/^["']|["']$/g, "");
+}
 
-export const supabase = isConfigured
-  ? createClient(url, anonKey, {
+const url = cleanUrl(import.meta.env.VITE_SUPABASE_URL);
+const anonKey = cleanKey(import.meta.env.VITE_SUPABASE_ANON_KEY);
+
+let client = null;
+let failed = false;
+
+if (url && anonKey) {
+  try {
+    client = createClient(url, anonKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
-    })
-  : null;
+    });
+  } catch {
+    client = null;
+    failed = true;
+  }
+}
+
+export const supabase = client;
+export const isConfigured = Boolean(client);
+export const configFailed = failed;
 
 export function watchAuth(callback) {
   if (!supabase) {
@@ -21,9 +42,14 @@ export function watchAuth(callback) {
     return () => {};
   }
   let active = true;
-  supabase.auth.getSession().then(({ data }) => {
-    if (active) callback(data.session ? data.session.user : null);
-  });
+  supabase.auth
+    .getSession()
+    .then(({ data }) => {
+      if (active) callback(data && data.session ? data.session.user : null);
+    })
+    .catch(() => {
+      if (active) callback(null);
+    });
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
     if (active) callback(session ? session.user : null);
   });
