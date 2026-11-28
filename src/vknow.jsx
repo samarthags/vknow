@@ -7,8 +7,8 @@ export default function Vknow() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "#000000",
-        color: "#ffffff",
+        backgroundColor: "#ffffff",
+        color: "000000",
         fontFamily: "Arial, sans-serif",
         fontSize: "clamp(28px, 6vw, 56px)",
         fontWeight: "700",
@@ -16,7 +16,7 @@ export default function Vknow() {
         textAlign: "center",
       }}
     >
-      SERVER DOWN
+     NKN , Tadiiiiii
     </main>
   );
 }
