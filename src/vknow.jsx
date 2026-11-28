@@ -216,7 +216,7 @@ const CSS = `
 /* buttons */
 .vk-google,.vk-go{position:relative;overflow:hidden;border:1.5px solid var(--ink);border-radius:99px;background:var(--ink);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),opacity .3s}
 .vk-google::before,.vk-go::before{content:"";position:absolute;inset:0;background:#fff;transform:translateY(101%);transition:transform .5s var(--ease)}
-.vk-google span,.vk-go span{position:relative;transition:color .4s var(--ease)}
+.vk-google span,.vk-go span{position:relative;color:#fff;transition:color .4s var(--ease)}
 .vk-google:hover:not(:disabled) span,.vk-go:hover:not(:disabled) span{color:var(--ink)}
 .vk-google:hover:not(:disabled)::before,.vk-go:hover:not(:disabled)::before{transform:none}
 .vk-google:hover:not(:disabled),.vk-go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 20px 36px -16px rgba(0,0,0,.4)}
