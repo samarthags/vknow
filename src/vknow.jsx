@@ -17,23 +17,53 @@ const formatNumber = (n) => new Intl.NumberFormat("en-IN").format(Math.round(n))
 
 function useCountUp(target, duration = 1200) {
   const [value, setValue] = useState(0);
+  const from = useRef(0);
   useEffect(() => {
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      from.current = target;
       setValue(target);
       return undefined;
     }
     let raf = 0;
     const start = performance.now();
+    const origin = from.current;
     const tick = (now) => {
       const p = Math.min(1, (now - start) / duration);
-      setValue(target * (1 - Math.pow(1 - p, 4)));
+      const v = origin + (target - origin) * (1 - Math.pow(1 - p, 4));
+      from.current = v;
+      setValue(v);
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [target, duration]);
   return value;
+}
+
+/* Fades a block in once it scrolls into view. */
+function useReveal() {
+  const ref = useRef(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.12 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, seen];
 }
 
 /* ------------------------------------------------------------------ */
@@ -143,92 +173,136 @@ const CSS = `
 @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap");
 
 .vk{
-  --cobalt:#1e35e6;--cobalt-deep:#1527b8;--ink:#0c1126;--muted:#667089;--line:#d9ddea;--sun:#ffd43b;--paper:#ffffff;--bad:#d23a2e;
+  --cobalt:#1e35e6;--ink:#0c1126;--muted:#667089;--line:#e3e6f0;--sun:#ffd43b;--paper:#ffffff;--bad:#d23a2e;
   --display:"Bricolage Grotesque","Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);
   font-family:var(--body);color:var(--ink);background:var(--paper);min-height:100vh;min-height:100dvh;
+  display:flex;flex-direction:column;position:relative;isolation:isolate;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden
 }
 .vk *,.vk *::before,.vk *::after{box-sizing:border-box}
 .vk button,.vk input{font-family:inherit;color:inherit}
 .vk a{color:inherit}
-.vk :focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:6px}
+.vk :focus-visible{outline:3px solid var(--cobalt);outline-offset:3px;border-radius:6px}
 .vk-wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 clamp(20px,5vw,40px)}
+.vk-grow{flex:1}
 
-/* line-by-line reveal */
-.vk-line{display:block;overflow:hidden;padding-bottom:.08em;margin-bottom:-.08em}
+/* soft drifting colour behind white page */
+.vk-orb{position:absolute;z-index:-1;border-radius:50%;filter:blur(80px);pointer-events:none;will-change:transform}
+.vk-orb.a{width:52vmax;height:52vmax;left:-22vmax;top:-26vmax;background:radial-gradient(circle,rgba(30,53,230,.16) 0%,rgba(30,53,230,0) 70%);animation:vkDriftA 20s ease-in-out infinite alternate}
+.vk-orb.b{width:44vmax;height:44vmax;right:-18vmax;top:10vmax;background:radial-gradient(circle,rgba(255,212,59,.34) 0%,rgba(255,212,59,0) 70%);animation:vkDriftB 24s ease-in-out infinite alternate}
+@keyframes vkDriftA{to{transform:translate(16vmax,8vmax) scale(1.15)}}
+@keyframes vkDriftB{to{transform:translate(-12vmax,12vmax) scale(1.1)}}
+
+/* reveal helpers */
+.vk-line{display:block;overflow:hidden;padding-bottom:.1em;margin-bottom:-.1em}
 .vk-line>span{display:block;transform:translateY(108%);animation:vkRise 1s var(--ease) forwards;animation-delay:var(--d,0ms)}
 .vk-fade{opacity:0;animation:vkFade 1s var(--ease) forwards;animation-delay:var(--d,0ms)}
+.vk-rev{opacity:0;transform:translateY(28px);transition:opacity 1s var(--ease),transform 1s var(--ease);transition-delay:var(--d,0ms)}
+.vk-rev.in{opacity:1;transform:none}
 @keyframes vkRise{to{transform:none}}
 @keyframes vkFade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
+/* highlighter swipe behind a word */
+.vk-mark{font-style:normal;background:linear-gradient(var(--sun),var(--sun)) 0 90%/0% 36% no-repeat;animation:vkMark .9s var(--ease) forwards;animation-delay:var(--d,700ms)}
+@keyframes vkMark{to{background-size:100% 36%}}
+
 /* loading */
-.vk-splash{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--cobalt)}
-.vk-spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:vkSpin .8s linear infinite}
+.vk-splash{flex:1;display:grid;place-items:center}
+.vk-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--cobalt);animation:vkSpin .8s linear infinite}
 @keyframes vkSpin{to{transform:rotate(360deg)}}
 
-/* shared cobalt surface with drifting light */
-.vk-blue{position:relative;background:var(--cobalt);color:#fff;overflow:hidden;isolation:isolate}
-.vk-orb{position:absolute;z-index:-1;border-radius:50%;filter:blur(70px);pointer-events:none;will-change:transform}
-.vk-orb.a{width:60vmax;height:60vmax;left:-20vmax;top:-30vmax;background:radial-gradient(circle,#4a63ff 0%,rgba(74,99,255,0) 70%);animation:vkDriftA 18s ease-in-out infinite alternate}
-.vk-orb.b{width:46vmax;height:46vmax;right:-16vmax;bottom:-24vmax;background:radial-gradient(circle,rgba(255,212,59,.55) 0%,rgba(255,212,59,0) 70%);animation:vkDriftB 22s ease-in-out infinite alternate}
-@keyframes vkDriftA{to{transform:translate(18vmax,10vmax) scale(1.15)}}
-@keyframes vkDriftB{to{transform:translate(-14vmax,-8vmax) scale(1.1)}}
+/* buttons */
+.vk-google,.vk-go{position:relative;overflow:hidden;border:0;border-radius:99px;background:var(--cobalt);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),opacity .3s}
+.vk-google::before,.vk-go::before{content:"";position:absolute;inset:0;background:var(--ink);transform:translateY(101%);transition:transform .5s var(--ease)}
+.vk-google span,.vk-go span{position:relative}
+.vk-google:hover:not(:disabled)::before,.vk-go:hover:not(:disabled)::before{transform:none}
+.vk-google:hover:not(:disabled),.vk-go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 20px 36px -16px rgba(30,53,230,.7)}
+.vk-google:active:not(:disabled),.vk-go:active:not(:disabled){transform:scale(.985)}
+.vk-google:disabled{opacity:.7;cursor:wait}
+.vk-google{width:min(100%,340px);height:60px}
+.vk-go{display:block;width:100%;height:64px;margin-top:clamp(32px,5vw,44px)}
+.vk-go:disabled{opacity:.3;cursor:not-allowed}
 
 /* login */
-.vk-login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-.vk-login-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:64px clamp(20px,5vw,40px) 32px}
-.vk-login h1{margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:.98;font-size:clamp(44px,11.5vw,112px)}
-.vk-login h1 em{font-style:normal;color:var(--sun)}
-.vk-login .lead{margin:clamp(22px,4vw,34px) auto 0;max-width:46ch;font-size:clamp(16px,2.6vw,19px);line-height:1.6;color:rgba(255,255,255,.82)}
-.vk-cta{margin-top:clamp(28px,5vw,40px);display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
-.vk-google{position:relative;overflow:hidden;width:min(100%,340px);height:60px;border:0;border-radius:99px;background:#fff;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
-.vk-google::before{content:"";position:absolute;inset:0;background:var(--sun);transform:translateY(101%);transition:transform .5s var(--ease)}
-.vk-google span{position:relative}
-.vk-google:hover:not(:disabled)::before{transform:none}
-.vk-google:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 40px -14px rgba(0,0,0,.45)}
-.vk-google:active:not(:disabled){transform:scale(.98)}
-.vk-google:disabled{opacity:.7;cursor:wait}
-.vk-small{margin:0;font-size:13.5px;color:rgba(255,255,255,.7)}
-.vk-msg{margin:0;max-width:44ch;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.5;background:rgba(255,255,255,.12);color:#fff}
-.vk-msg.err{background:#fff;color:var(--bad);font-weight:600}
-.vk-foot{padding:24px clamp(20px,5vw,40px) 30px;display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:center;align-items:center;font-size:13.5px;color:rgba(255,255,255,.72)}
-.vk-foot nav{display:flex;gap:22px}
-.vk-foot a{text-decoration:none;font-weight:600;color:#fff;background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .4s var(--ease)}
-.vk-foot a:hover{background-size:100% 1.5px}
+.vk-login-grid{display:grid;grid-template-columns:1fr;gap:clamp(44px,8vw,64px);align-items:center;padding-top:clamp(44px,9vw,96px);padding-bottom:clamp(44px,8vw,80px);text-align:center}
+.vk-login h1{margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:1;font-size:clamp(44px,11.5vw,92px)}
+.vk-login h1 em{font-style:normal;color:var(--cobalt)}
+.vk-lead{margin:clamp(20px,3.5vw,30px) auto 0;max-width:46ch;font-size:clamp(16px,2.4vw,19px);line-height:1.65;color:var(--muted)}
+.vk-cta{margin-top:clamp(26px,4vw,38px);display:flex;flex-direction:column;align-items:center;gap:14px}
+.vk-small{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted);max-width:40ch}
+.vk-msg{margin:0;max-width:44ch;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.5;background:#f1f3fb;color:var(--ink)}
+.vk-msg.err{background:#fdeeed;color:var(--bad);font-weight:600}
+.vk-perks{list-style:none;margin:clamp(28px,5vw,40px) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;font-size:14px;font-weight:600;color:var(--ink)}
+.vk-perks li{position:relative;padding-left:16px}
+.vk-perks li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--cobalt)}
+@media(min-width:960px){
+  .vk-login-grid{grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(48px,7vw,96px);text-align:left}
+  .vk-lead{margin-left:0}
+  .vk-cta{align-items:flex-start}
+  .vk-perks{justify-content:flex-start}
+}
+
+/* live example (login) */
+.vk-demo{max-width:460px;width:100%;margin:0 auto}
+.vk-demo-tag{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--muted);text-align:left}
+.vk-dot{width:9px;height:9px;border-radius:50%;background:#19b36b;position:relative}
+.vk-dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid #19b36b;opacity:0;animation:vkPulse 1.8s ease-out infinite}
+@keyframes vkPulse{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+.vk-demo-body{margin-top:14px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left}
+.vk-demo-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+.vk-demo-row b{font-family:var(--display);font-weight:700;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.vk-demo-score{padding:18px 0 6px}
+.vk-demo-score p{margin:0;font-size:13.5px;font-weight:600;color:var(--muted)}
+.vk-demo-score strong{display:block;margin-top:2px;font-family:var(--display);font-weight:800;letter-spacing:-.05em;line-height:1;font-size:clamp(52px,12vw,76px);font-variant-numeric:tabular-nums}
+.vk-demo-score small{font-size:.4em;color:var(--muted);margin-left:3px}
+.vk-demo-rank{padding:14px 0 16px}
+.vk-demo-rank p{margin:0;font-size:13.5px;font-weight:600;color:var(--muted)}
+.vk-demo-rank strong{display:block;margin-top:4px;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:1.05;font-size:clamp(34px,8vw,48px);color:var(--cobalt);font-variant-numeric:tabular-nums}
+.vk-demo-rank em{font-style:normal;font-weight:500;font-size:.4em;letter-spacing:0;color:var(--muted);margin:0 .3em}
+.vk-tick{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}
+.vk-tick i{display:block;height:100%;width:100%;background:var(--sun);transform-origin:left;animation:vkTick 3.8s linear infinite}
+@keyframes vkTick{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.vk-demo-note{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:left}
+
+/* footer */
+.vk-foot{margin-top:auto;border-top:1px solid var(--line)}
+.vk-foot-in{display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 0 32px;text-align:center;font-size:14px;color:var(--muted)}
+.vk-foot b{color:var(--ink);font-weight:700}
+.vk-foot nav{display:flex;gap:22px;font-size:13.5px}
+.vk-foot a{text-decoration:none;font-weight:600;color:var(--muted);background:linear-gradient(var(--cobalt),var(--cobalt)) 0 100%/0 1.5px no-repeat;transition:background-size .4s var(--ease),color .3s}
+.vk-foot a:hover{background-size:100% 1.5px;color:var(--ink)}
+.vk-credit{margin:0;line-height:1.6}
 
 /* hero after login */
-.vk-hero{border-radius:0 0 clamp(28px,6vw,64px) clamp(28px,6vw,64px)}
 .vk-top{display:flex;justify-content:flex-end;align-items:center;gap:20px;height:72px;font-size:14.5px}
-.vk-top span{color:rgba(255,255,255,.8);font-weight:500}
+.vk-top span{color:var(--muted);font-weight:500}
 .vk-out{background:none;border:0;padding:6px 0;font-size:14.5px;font-weight:700;cursor:pointer;background:linear-gradient(currentColor,currentColor) 0 100%/100% 1.5px no-repeat;transition:background-size .4s var(--ease),color .3s}
-.vk-out:hover{background-size:0 1.5px;color:var(--sun)}
-.vk-welcome{text-align:center;padding:clamp(36px,8vw,88px) 0 clamp(48px,8vw,96px)}
-.vk-welcome h1{margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:1;font-size:clamp(48px,12vw,128px)}
-.vk-welcome h1 em{font-style:normal;color:var(--sun)}
-.vk-welcome p{margin:clamp(20px,3.5vw,30px) auto 0;max-width:54ch;font-size:clamp(16px,2.5vw,19px);line-height:1.65;color:rgba(255,255,255,.84)}
-.vk-steps{list-style:none;margin:clamp(36px,6vw,64px) auto 0;padding:0;max-width:880px;display:grid;gap:0;grid-template-columns:1fr;text-align:left}
-.vk-steps li{padding:18px 0;border-top:1px solid rgba(255,255,255,.22);display:grid;grid-template-columns:36px 1fr;gap:6px;font-size:15px;line-height:1.55;color:rgba(255,255,255,.82)}
-.vk-steps b{display:block;color:#fff;font-weight:700;font-size:16px;margin-bottom:2px}
-.vk-steps i{font-style:normal;font-family:var(--display);font-weight:700;color:var(--sun)}
+.vk-out:hover{background-size:0 1.5px;color:var(--cobalt)}
+.vk-welcome{text-align:center;padding:clamp(32px,7vw,76px) 0 clamp(44px,7vw,80px)}
+.vk-welcome h1{margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:1;font-size:clamp(48px,12vw,120px)}
+.vk-welcome h1 em{color:var(--cobalt)}
+.vk-welcome p{margin:clamp(20px,3.5vw,30px) auto 0;max-width:54ch;font-size:clamp(16px,2.4vw,19px);line-height:1.65;color:var(--muted)}
+.vk-steps{list-style:none;margin:clamp(36px,6vw,60px) auto 0;padding:0;max-width:900px;display:grid;grid-template-columns:1fr;text-align:left}
+.vk-steps li{padding:18px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:36px 1fr;gap:6px;font-size:15px;line-height:1.55;color:var(--muted)}
+.vk-steps b{display:block;color:var(--ink);font-weight:700;font-size:16px;margin-bottom:2px}
+.vk-steps i{font-style:normal;font-family:var(--display);font-weight:800;color:var(--cobalt)}
 @media(min-width:760px){.vk-steps{grid-template-columns:repeat(3,1fr);gap:32px}.vk-steps li{grid-template-columns:1fr;padding:18px 0 0}.vk-steps i{margin-bottom:8px}}
 
-/* predictor layout: open, no boxes */
-.vk-main{padding:clamp(44px,8vw,96px) 0 clamp(56px,9vw,110px)}
+/* predictor */
+.vk-main{padding:clamp(36px,7vw,80px) 0 clamp(56px,9vw,104px);border-top:1px solid var(--line)}
 .vk-cols{display:grid;grid-template-columns:1fr;gap:clamp(48px,9vw,72px)}
 @media(min-width:920px){.vk-cols{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0}.vk-right{padding-left:clamp(40px,6vw,88px);border-left:1px solid var(--line)}.vk-stick{position:sticky;top:32px}}
 .vk h2{margin:0 0 6px;font-family:var(--display);font-weight:700;letter-spacing:-.03em;font-size:clamp(28px,4.5vw,38px);line-height:1.1}
 .vk-sub{margin:0 0 clamp(28px,5vw,40px);color:var(--muted);font-size:15.5px;line-height:1.6;max-width:42ch}
 
-/* tabs */
 .vk-tabs{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;margin-bottom:clamp(24px,4vw,34px);border-bottom:1px solid var(--line)}
 .vk-tabs button{background:none;border:0;padding:10px 22px 12px 0;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer;text-align:left;transition:color .3s}
 .vk-tabs button+button{padding-left:22px}
 .vk-tabs button.on{color:var(--ink)}
 .vk-tabs .ind{position:absolute;left:0;bottom:-1px;height:2.5px;width:50%;background:var(--cobalt);transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--ease)}
 
-/* fields: underline only */
 .vk-row{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,3vw,28px)}
 .vk-f{position:relative;display:block;margin-bottom:6px}
 .vk-lab{display:block;font-size:13.5px;font-weight:600;color:var(--muted);margin-bottom:2px;transition:color .3s}
@@ -244,18 +318,9 @@ const CSS = `
 .vk-hint{margin:12px 0 0;font-size:14px;color:var(--muted)}
 .vk-hint b{color:var(--ink)}
 .vk-gap{height:clamp(28px,5vw,40px)}
-
-.vk-go{position:relative;overflow:hidden;display:block;width:100%;height:64px;margin-top:clamp(32px,5vw,44px);border:0;border-radius:99px;background:var(--cobalt);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),opacity .3s}
-.vk-go::before{content:"";position:absolute;inset:0;background:var(--ink);transform:translateY(101%);transition:transform .5s var(--ease)}
-.vk-go span{position:relative}
-.vk-go:hover:not(:disabled)::before{transform:none}
-.vk-go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 20px 36px -16px rgba(30,53,230,.7)}
-.vk-go:active:not(:disabled){transform:scale(.985)}
-.vk-go:disabled{opacity:.3;cursor:not-allowed}
 .vk-clear{display:block;margin:18px auto 0;background:none;border:0;padding:6px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:color .3s}
 .vk-clear:hover{color:var(--ink)}
 
-/* result side */
 .vk-k{margin:0;font-size:13.5px;font-weight:600;color:var(--muted)}
 .vk-live{margin:4px 0 0;font-family:var(--display);font-weight:800;letter-spacing:-.05em;line-height:1;font-size:clamp(64px,13vw,120px);font-variant-numeric:tabular-nums;color:var(--ink);transition:color .5s var(--ease)}
 .vk-live small{font-size:.38em;letter-spacing:-.02em;margin-left:4px;color:var(--muted)}
@@ -282,70 +347,152 @@ const CSS = `
 @keyframes vkPop{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
 @media(prefers-reduced-motion:reduce){
-  .vk *,.vk *::before,.vk *::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}
-  .vk-line>span,.vk-fade,.vk-yr{transform:none;opacity:1}
+  .vk *,.vk *::before,.vk *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .vk-line>span,.vk-fade,.vk-yr,.vk-rev{transform:none;opacity:1}
+  .vk-mark{background-size:100% 36%}
 }
 `;
+
+/* ------------------------------------------------------------------ */
+/* Footer                                                               */
+/* ------------------------------------------------------------------ */
+
+function Footer() {
+  const [ref, seen] = useReveal();
+  return (
+    <footer className="vk-foot">
+      <div ref={ref} className={seen ? "vk-wrap vk-foot-in vk-rev in" : "vk-wrap vk-foot-in vk-rev"}>
+        <p className="vk-credit">
+          Designed and Developed by <b>Jayanth Dn</b> and <b>Samartha Gs</b>
+        </p>
+        <nav aria-label="Legal">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </nav>
+      </div>
+    </footer>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Login                                                                */
 /* ------------------------------------------------------------------ */
 
-function Login({ onSignIn, busy, error }) {
+/* Example only: shows what the tool does. Not real rank data. */
+const SAMPLES = [
+  { pcm: 228, kcet: 132, rank: [14200, 15600] },
+  { pcm: 258, kcet: 151, rank: [4300, 5100] },
+  { pcm: 281, kcet: 168, rank: [310, 520] },
+];
+
+function Demo() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((n) => (n + 1) % SAMPLES.length), 3800);
+    return () => clearInterval(id);
+  }, []);
+  const s = SAMPLES[i];
+  const score = (s.pcm / 300) * 50 + (s.kcet / 180) * 50;
+  const sc = useCountUp(score, 900);
+  const lo = useCountUp(s.rank[0], 1100);
+  const hi = useCountUp(s.rank[1], 1100);
+
   return (
-    <main className="vk-login vk-blue">
-      <span className="vk-orb a" aria-hidden="true" />
-      <span className="vk-orb b" aria-hidden="true" />
-
-      <div className="vk-login-main">
-        <h1 aria-label="Know your KCET rank before counselling.">
-          <span className="vk-line" aria-hidden="true">
-            <span style={{ "--d": "80ms" }}>Know your</span>
-          </span>
-          <span className="vk-line" aria-hidden="true">
-            <span style={{ "--d": "180ms" }}>
-              <em>KCET rank</em>
-            </span>
-          </span>
-          <span className="vk-line" aria-hidden="true">
-            <span style={{ "--d": "280ms" }}>before counselling.</span>
-          </span>
-        </h1>
-
-        <p className="lead vk-fade" style={{ "--d": "650ms" }}>
-          Enter your PUC and KCET marks and see an estimated rank range, built from the 2026 and 2025 KCET rank lists.
-          It takes less than a minute.
-        </p>
-
-        <div className="vk-cta vk-fade" style={{ "--d": "800ms" }}>
-          <button type="button" className="vk-google" onClick={onSignIn} disabled={busy}>
-            <span>{busy ? "Opening Google" : "Continue with Google"}</span>
-          </button>
-          <p className="vk-small">Free. We only use Google to sign you in, and your marks are never saved.</p>
-
-          {!isConfigured && (
-            <p className="vk-msg" role="status">
-              {configFailed
-                ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
-                : "Supabase is not connected. Add the environment keys to enable sign in."}
-            </p>
-          )}
-          {error && (
-            <p className="vk-msg err" role="alert">
-              {error}
-            </p>
-          )}
+    <div className="vk-demo vk-fade" style={{ "--d": "600ms" }} aria-hidden="true">
+      <div className="vk-demo-tag">
+        <span className="vk-dot" />
+        <span>Example of what you will get</span>
+      </div>
+      <div className="vk-demo-body">
+        <div className="vk-demo-row">
+          <span>PCM marks</span>
+          <b>{s.pcm} / 300</b>
+        </div>
+        <div className="vk-demo-row">
+          <span>KCET marks</span>
+          <b>{s.kcet} / 180</b>
+        </div>
+        <div className="vk-demo-score">
+          <p>Combined score</p>
+          <strong>
+            {sc.toFixed(2)}
+            <small>%</small>
+          </strong>
+        </div>
+        <div className="vk-demo-rank">
+          <p>Estimated rank</p>
+          <strong>
+            {formatNumber(lo)}
+            <em>to</em>
+            {formatNumber(hi)}
+          </strong>
         </div>
       </div>
+      <div className="vk-tick">
+        <i key={i} />
+      </div>
+      <p className="vk-demo-note">Sample numbers for illustration only.</p>
+    </div>
+  );
+}
 
-      <footer className="vk-foot">
-        <span>VKnow Mentorsis, a KCET rank predictor for Karnataka students.</span>
-        <nav aria-label="Legal">
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/terms">Terms of Service</a>
-        </nav>
-      </footer>
-    </main>
+function Login({ onSignIn, busy, error }) {
+  return (
+    <div className="vk-login vk-grow" style={{ display: "flex", flexDirection: "column" }}>
+      <main className="vk-wrap vk-grow vk-login-grid">
+        <div>
+          <h1 aria-label="Know your KCET rank before counselling.">
+            <span className="vk-line" aria-hidden="true">
+              <span style={{ "--d": "80ms" }}>Know your</span>
+            </span>
+            <span className="vk-line" aria-hidden="true">
+              <span style={{ "--d": "180ms" }}>
+                <em className="vk-mark" style={{ "--d": "1000ms" }}>
+                  KCET rank
+                </em>
+              </span>
+            </span>
+            <span className="vk-line" aria-hidden="true">
+              <span style={{ "--d": "280ms" }}>before counselling.</span>
+            </span>
+          </h1>
+
+          <p className="vk-lead vk-fade" style={{ "--d": "450ms" }}>
+            Type in your PUC and KCET marks and see where you are likely to stand. Your estimate comes from the 2026 and
+            2025 KCET rank lists, so you can plan your colleges and courses before option entry begins.
+          </p>
+
+          <div className="vk-cta vk-fade" style={{ "--d": "620ms" }}>
+            <button type="button" className="vk-google" onClick={onSignIn} disabled={busy}>
+              <span>{busy ? "Opening Google" : "Continue with Google"}</span>
+            </button>
+            <p className="vk-small">One tap sign in. We only use Google to know who you are, and your marks are never saved.</p>
+
+            {!isConfigured && (
+              <p className="vk-msg" role="status">
+                {configFailed
+                  ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
+                  : "Supabase is not connected. Add the environment keys to enable sign in."}
+              </p>
+            )}
+            {error && (
+              <p className="vk-msg err" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+
+          <ul className="vk-perks vk-fade" style={{ "--d": "780ms" }}>
+            <li>Free for every student</li>
+            <li>Result in seconds</li>
+            <li>Works on phone and laptop</li>
+          </ul>
+        </div>
+
+        <Demo />
+      </main>
+      <Footer />
+    </div>
   );
 }
 
@@ -356,9 +503,7 @@ function Login({ onSignIn, busy, error }) {
 function Hero({ user, onSignOut }) {
   const { first, name } = profileOf(user);
   return (
-    <section className="vk-blue vk-hero">
-      <span className="vk-orb a" aria-hidden="true" />
-      <span className="vk-orb b" aria-hidden="true" />
+    <section>
       <div className="vk-wrap">
         <div className="vk-top">
           <span>{name}</span>
@@ -374,17 +519,19 @@ function Hero({ user, onSignOut }) {
             </span>
             <span className="vk-line" aria-hidden="true">
               <span style={{ "--d": "170ms" }}>
-                <em>{first}.</em>
+                <em className="vk-mark" style={{ "--d": "850ms" }}>
+                  {first}.
+                </em>
               </span>
             </span>
           </h1>
 
-          <p className="vk-fade" style={{ "--d": "520ms" }}>
+          <p className="vk-fade" style={{ "--d": "480ms" }}>
             Your KCET rank decides which colleges and courses you can aim for. Here you can turn your PUC marks and KCET
             score into an estimated rank, so you can plan your option entry with a clear idea of where you stand.
           </p>
 
-          <ol className="vk-steps vk-fade" style={{ "--d": "700ms" }}>
+          <ol className="vk-steps vk-fade" style={{ "--d": "680ms" }}>
             <li>
               <i>1</i>
               <span>
@@ -508,6 +655,8 @@ function RankPredictor() {
   const [shown, setShown] = useState(0);
   const cache = useRef({});
   const resultRef = useRef(null);
+  const [leftRef, leftSeen] = useReveal();
+  const [rightRef, rightSeen] = useReveal();
 
   const ok = (v, max) => v !== "" && Number(v) >= 0 && Number(v) <= max;
   const bad = (v, max) => v !== "" && !ok(v, max);
@@ -575,7 +724,7 @@ function RankPredictor() {
   return (
     <main className="vk-main">
       <div className="vk-wrap vk-cols">
-        <form className="vk-left" onSubmit={onSubmit} noValidate>
+        <form ref={leftRef} className={leftSeen ? "vk-left vk-rev in" : "vk-left vk-rev"} onSubmit={onSubmit} noValidate>
           <h2>Your marks</h2>
           <p className="vk-sub">Use the marks from your PUC marks card and your KCET result.</p>
 
@@ -615,7 +764,14 @@ function RankPredictor() {
           </button>
         </form>
 
-        <div className="vk-right" ref={resultRef} style={{ scrollMarginTop: 24 }}>
+        <div
+          className={rightSeen ? "vk-right vk-rev in" : "vk-right vk-rev"}
+          style={{ "--d": "120ms", scrollMarginTop: 24 }}
+          ref={(el) => {
+            rightRef.current = el;
+            resultRef.current = el;
+          }}
+        >
           <div className="vk-stick" aria-live="polite">
             <p className="vk-k">Combined score</p>
             <p className={valid ? "vk-live" : "vk-live idle"}>
@@ -691,8 +847,11 @@ export default function Vknow() {
   } else {
     body = (
       <>
-        <Hero user={user} onSignOut={handleSignOut} />
-        <RankPredictor />
+        <div className="vk-grow">
+          <Hero user={user} onSignOut={handleSignOut} />
+          <RankPredictor />
+        </div>
+        <Footer />
       </>
     );
   }
@@ -700,6 +859,8 @@ export default function Vknow() {
   return (
     <div className="vk">
       <style>{CSS}</style>
+      <span className="vk-orb a" aria-hidden="true" />
+      <span className="vk-orb b" aria-hidden="true" />
       {body}
     </div>
   );
