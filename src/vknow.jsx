@@ -1,32 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  FaGoogle,
-  FaChartLine,
-  FaListOl,
-  FaUniversity,
-  FaBookOpen,
-  FaSignOutAlt,
-  FaArrowUp,
-  FaArrowDown,
-  FaTrashAlt,
-  FaPlus,
-  FaArrowRight,
-  FaHome,
-} from "react-icons/fa";
-import { supabase, isConfigured, configFailed, watchAuth, signInWithGoogle, signOutUser } from "./supabase";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FaGoogle, FaSignOutAlt, FaArrowRight, FaRedoAlt, FaShieldAlt, FaBolt, FaDatabase } from "react-icons/fa";
+import { isConfigured, configFailed, watchAuth, signInWithGoogle, signOutUser } from "./supabase";
 
-const NAV = [
-  { id: "home", label: "Home", icon: FaHome },
-  { id: "rank", label: "Rank", icon: FaChartLine },
-  { id: "options", label: "Options", icon: FaListOl },
-];
-
-const TOOLS = [
-  { id: "rank", title: "Rank Predictor", icon: FaChartLine, live: true },
-  { id: "options", title: "Option Entry", icon: FaListOl, live: true },
-  { id: "college", title: "College Predictor", icon: FaUniversity, live: false },
-  { id: "guide", title: "Counselling Guide", icon: FaBookOpen, live: false },
-];
+/* ------------------------------------------------------------------ */
+/* Helpers                                                              */
+/* ------------------------------------------------------------------ */
 
 function profileOf(user) {
   const meta = (user && user.user_metadata) || {};
@@ -40,13 +18,16 @@ function profileOf(user) {
   };
 }
 
-function formatNumber(n) {
-  return new Intl.NumberFormat("en-IN").format(Math.round(n));
-}
+const formatNumber = (n) => new Intl.NumberFormat("en-IN").format(Math.round(n));
 
-function useCountUp(target, duration = 1000) {
+function useCountUp(target, duration = 1100) {
   const [value, setValue] = useState(0);
   useEffect(() => {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      setValue(target);
+      return undefined;
+    }
     let raf = 0;
     const start = performance.now();
     const tick = (now) => {
@@ -66,7 +47,7 @@ function useCountUp(target, duration = 1000) {
 /* Line format:  83.89%<TAB>7342<TAB>7342  (combined %, min, max rank)  */
 /* ------------------------------------------------------------------ */
 
-const YEARS = [2026, 2025]; // first year is the main one shown in the centre
+const YEARS = [2026, 2025];
 
 function parseRows(text) {
   const rows = [];
@@ -134,59 +115,220 @@ async function fetchYear(year, cache) {
   throw new Error("missing");
 }
 
-const RP_CSS = `
-.rp-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;border-radius:12px;padding:4px;margin:0 0 14px;background:color-mix(in srgb,currentColor 7%,transparent)}
-.rp-seg-ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:9px;background:color-mix(in srgb,currentColor 14%,transparent);transform:translateX(calc(var(--i)*100%));transition:transform .45s cubic-bezier(.22,1,.36,1)}
-.rp-seg button{position:relative;z-index:1;background:none;border:0;padding:10px;font:inherit;font-weight:600;font-size:14px;color:inherit;opacity:.6;cursor:pointer;transition:opacity .3s}
-.rp-seg button.on{opacity:1}
-.rp-three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.rp-hint{font-size:13px;opacity:.65;margin:6px 2px 0}
-.rp-sec{margin-top:22px}
-.rp-result{text-align:center}
-.rp-big{font-size:clamp(44px,9vw,68px);font-weight:800;letter-spacing:-2px;line-height:1.05;margin:2px 0 18px;font-variant-numeric:tabular-nums}
-.rp-ranges{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
-.rp-range{border-radius:16px;padding:14px 10px;display:flex;flex-direction:column;gap:3px;background:color-mix(in srgb,currentColor 7%,transparent);animation:rpRise .7s cubic-bezier(.22,1,.36,1) both}
-.rp-range:nth-child(2){animation-delay:.12s}
-.rp-yr{font-family:"Iowan Old Style",Georgia,serif;font-style:italic;font-size:20px}
-.rp-rv{font-size:clamp(15px,3.6vw,19px);letter-spacing:-.3px;font-variant-numeric:tabular-nums}
-.rp-range small{font-size:11px;opacity:.6}
-.rp-text{font-size:14px;line-height:1.6;opacity:.75;margin:16px 0 0}
-.rp-facts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
-.rp-facts span{font-size:12px;font-weight:600;border-radius:99px;padding:6px 12px;background:color-mix(in srgb,currentColor 8%,transparent)}
-@keyframes rpRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.rp-range{animation:none}.rp-seg-ind{transition:none}}
+/* Turn every year's lookup into one overall estimate: the lowest and highest rank across both years. */
+function combine(years) {
+  let low = Infinity;
+  let high = -Infinity;
+  let open = false; // true when the score is weaker than the data covers
+  let used = 0;
+  for (const y of years) {
+    const r = y.res;
+    if (!r) continue;
+    used += 1;
+    if (r.kind === "below") {
+      low = Math.min(low, r.edge);
+      open = true;
+    } else if (r.kind === "above") {
+      low = Math.min(low, 1);
+      high = Math.max(high, r.edge);
+    } else {
+      low = Math.min(low, r.a);
+      high = Math.max(high, r.b);
+    }
+  }
+  if (!used) return null;
+  if (!isFinite(high)) high = low;
+  return { low, high, open, used };
+}
+
+/* ------------------------------------------------------------------ */
+/* Styles (self contained so the page looks right on its own)           */
+/* ------------------------------------------------------------------ */
+
+const CSS = `
+:root{
+  --bg:#f4f6fb;--surface:#ffffff;--ink:#0e1a2e;--muted:#5c6b82;--line:#dfe5f0;
+  --brand:#2446e8;--brand-2:#5b7bff;--brand-soft:#e8edff;--good:#0f9d6b;--warn:#b4561b;--bad:#c2362b;
+  --radius:20px;--shadow:0 1px 2px rgba(14,26,46,.05),0 12px 32px -12px rgba(14,26,46,.18);
+  --font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+.vk *{box-sizing:border-box}
+.vk{font-family:var(--font);color:var(--ink);background:var(--bg);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.vk button,.vk input{font-family:inherit}
+.vk a{color:inherit}
+.vk :focus-visible{outline:3px solid var(--brand-2);outline-offset:2px;border-radius:10px}
+.vk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vk-wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 20px}
+
+/* splash */
+.vk-splash{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg)}
+.vk-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:vkSpin .8s linear infinite}
+@keyframes vkSpin{to{transform:rotate(360deg)}}
+
+/* login */
+.vk-login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden;background:
+  radial-gradient(900px 500px at 15% -10%,#dbe3ff 0%,transparent 60%),
+  radial-gradient(800px 500px at 100% 110%,#d6f3e8 0%,transparent 60%),var(--bg)}
+.vk-login-main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.vk-login-card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:40px 28px 28px;text-align:center;box-shadow:var(--shadow);animation:vkIn .7s cubic-bezier(.22,1,.36,1) both}
+.vk-logo{width:56px;height:56px;margin:0 auto 18px;border-radius:18px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:24px;letter-spacing:-1px;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.vk-login h1{font-size:clamp(26px,6vw,32px);line-height:1.15;letter-spacing:-.8px;margin:0 0 10px;font-weight:800}
+.vk-login p.lead{margin:0 auto 26px;color:var(--muted);font-size:15.5px;line-height:1.6;max-width:34ch}
+.vk-google{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 18px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;font-weight:650;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+.vk-google:hover:not(:disabled){transform:translateY(-1px);border-color:#c7d1e6;box-shadow:0 8px 20px -10px rgba(14,26,46,.3)}
+.vk-google:active:not(:disabled){transform:none}
+.vk-google:disabled{opacity:.65;cursor:wait}
+.vk-google svg{font-size:18px;color:#ea4335}
+.vk-points{list-style:none;margin:24px 0 0;padding:20px 0 0;border-top:1px solid var(--line);display:grid;gap:12px;text-align:left}
+.vk-points li{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--muted)}
+.vk-points svg{flex:none;margin-top:3px;color:var(--brand)}
+.vk-points b{color:var(--ink);font-weight:650}
+.vk-note{margin:16px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.5;text-align:left;background:#fff4ec;color:var(--warn);border:1px solid #f6d9c3}
+.vk-note.err{background:#fdeeed;color:var(--bad);border-color:#f5cdc9}
+.vk-foot{padding:20px;text-align:center;font-size:13px;color:var(--muted)}
+.vk-foot nav{display:flex;gap:18px;justify-content:center;margin-top:8px}
+.vk-foot a{text-decoration:none;font-weight:600}
+.vk-foot a:hover{text-decoration:underline}
+
+/* header */
+.vk-head{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.vk-head-in{height:64px;display:flex;align-items:center;justify-content:space-between}
+.vk-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.5px}
+.vk-brand i{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-style:normal;color:#fff;font-size:15px;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.vk-user{display:flex;align-items:center;gap:10px}
+.vk-user-name{font-size:14px;font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vk-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-weight:800}
+.vk-icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .2s}
+.vk-icon-btn:hover{background:var(--brand-soft)}
+
+/* welcome */
+.vk-welcome{text-align:center;padding:clamp(40px,8vw,84px) 0 clamp(28px,5vw,48px);animation:vkIn .8s cubic-bezier(.22,1,.36,1) both}
+.vk-welcome h1{margin:0 auto;font-size:clamp(34px,7.5vw,64px);line-height:1.05;letter-spacing:-2px;font-weight:800;max-width:16ch}
+.vk-welcome h1 span{color:var(--brand)}
+.vk-welcome p{margin:18px auto 0;max-width:56ch;color:var(--muted);font-size:clamp(15.5px,2.4vw,18px);line-height:1.65}
+.vk-welcome p.sub{margin-top:12px;font-size:clamp(14px,2vw,15.5px)}
+.vk-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:24px}
+.vk-chips span{font-size:13px;font-weight:600;padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
+
+/* layout */
+.vk-grid{display:grid;gap:20px;padding-bottom:56px;grid-template-columns:1fr;align-items:start}
+@media(min-width:900px){.vk-grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px}.vk-sticky{position:sticky;top:88px}}
+.vk-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(20px,4vw,30px);box-shadow:var(--shadow)}
+.vk-card h2{margin:0 0 4px;font-size:20px;letter-spacing:-.4px}
+.vk-card .sub{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.5}
+
+/* form */
+.vk-label{display:block;font-size:13.5px;font-weight:650;margin:0 0 8px}
+.vk-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin-bottom:16px}
+.vk-seg-ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--surface);box-shadow:0 2px 8px -2px rgba(14,26,46,.18);transform:translateX(calc(var(--i)*100%));transition:transform .4s cubic-bezier(.22,1,.36,1)}
+.vk-seg button{position:relative;z-index:1;background:none;border:0;padding:11px 8px;font-size:14px;font-weight:650;color:var(--muted);cursor:pointer;transition:color .25s}
+.vk-seg button.on{color:var(--ink)}
+.vk-three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.vk-field{display:block;position:relative}
+.vk-input{width:100%;height:56px;padding:22px 12px 6px;font-size:17px;font-weight:600;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;transition:border-color .2s,box-shadow .2s;-moz-appearance:textfield}
+.vk-input::-webkit-outer-spin-button,.vk-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.vk-input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
+.vk-input.bad{border-color:var(--bad);box-shadow:0 0 0 4px #fdeeed}
+.vk-float{position:absolute;left:13px;top:18px;font-size:14px;color:var(--muted);pointer-events:none;transition:all .18s;transform-origin:left top;white-space:nowrap}
+.vk-input:focus + .vk-float,.vk-input:not(:placeholder-shown) + .vk-float{top:8px;font-size:11.5px;font-weight:650;color:var(--brand)}
+.vk-err{display:block;margin-top:6px;font-size:12.5px;color:var(--bad);font-weight:550}
+.vk-hint{margin:8px 2px 0;font-size:13px;color:var(--muted)}
+.vk-sec{margin-top:22px}
+.vk-preview{margin-top:20px;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:14px;background:var(--brand-soft);font-size:14px;font-weight:600}
+.vk-preview b{font-size:20px;letter-spacing:-.5px;color:var(--brand);font-variant-numeric:tabular-nums}
+.vk-actions{display:flex;gap:10px;margin-top:20px}
+.vk-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:54px;border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2));transition:transform .2s,box-shadow .2s,opacity .2s;box-shadow:0 10px 24px -10px rgba(36,70,232,.6)}
+.vk-btn:hover:not(:disabled){transform:translateY(-1px)}
+.vk-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.vk-btn-ghost{flex:none;width:54px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.vk-btn-ghost:hover:not(:disabled){background:var(--bg)}
+
+/* result */
+.vk-empty{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:var(--muted)}
+.vk-empty b{color:var(--ink);font-size:17px}
+.vk-empty p{margin:0;max-width:32ch;font-size:14px;line-height:1.55}
+.vk-res{text-align:center;animation:vkIn .6s cubic-bezier(.22,1,.36,1) both}
+.vk-res .k{font-size:13.5px;font-weight:650;color:var(--muted);margin:0}
+.vk-score{font-size:clamp(32px,6vw,40px);font-weight:800;letter-spacing:-1px;margin:4px 0 12px;font-variant-numeric:tabular-nums}
+.vk-bar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden}
+.vk-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),var(--brand-2));transition:width 1.2s cubic-bezier(.22,1,.36,1)}
+.vk-est{margin-top:26px;padding:24px 14px;border-radius:20px;background:linear-gradient(160deg,#101d3a,#1b2f66);color:#fff}
+.vk-est .k{color:#b9c6ee}
+.vk-range{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:6px 14px;margin:8px 0 4px;font-weight:800;letter-spacing:-1.5px;font-size:clamp(32px,8.5vw,52px);line-height:1.1;font-variant-numeric:tabular-nums}
+.vk-range em{font-style:normal;font-weight:500;font-size:.55em;color:#9fb0e6;letter-spacing:0}
+.vk-est small{display:block;color:#b9c6ee;font-size:13px;line-height:1.5;margin-top:8px}
+.vk-years{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.vk-year{padding:14px 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.vk-year span{font-size:13px;font-weight:700;color:var(--brand)}
+.vk-year b{font-size:clamp(15px,3.6vw,18px);letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.vk-year small{font-size:11.5px;color:var(--muted)}
+.vk-facts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.vk-facts span{font-size:12.5px;font-weight:650;padding:7px 12px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
+.vk-disc{margin:16px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+
+@keyframes vkIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(max-width:480px){.vk-user-name{display:none}.vk-three{gap:8px}.vk-input{padding-left:10px;font-size:16px}.vk-float{left:11px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.vk *{animation:none!important;transition:none!important}}
 `;
+
+/* ------------------------------------------------------------------ */
+/* Login                                                                */
+/* ------------------------------------------------------------------ */
 
 function Login({ onSignIn, busy, error }) {
   return (
-    <main className="login">
-      <div className="login-grid" aria-hidden="true" />
-      <span className="blob blob-a" aria-hidden="true" />
-      <span className="blob blob-b" aria-hidden="true" />
-      <h1 className="sr">VKnow Mentorsis</h1>
-      <div className="login-center">
-        <button type="button" className="login-btn" onClick={onSignIn} disabled={busy}>
-          <FaGoogle aria-hidden="true" />
-          <span>{busy ? "Redirecting" : "Continue with Google"}</span>
-        </button>
-        {!isConfigured && (
-          <p className="notice" role="status">
-            {configFailed
-              ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
-              : "Supabase is not connected. Add the environment keys to enable sign in."}
-          </p>
-        )}
-        {error && (
-          <p className="notice" role="alert">
-            {error}
-          </p>
-        )}
+    <main className="vk-login">
+      <div className="vk-login-main">
+        <section className="vk-login-card" aria-labelledby="vk-login-title">
+          <div className="vk-logo" aria-hidden="true">
+            V
+          </div>
+          <h1 id="vk-login-title">VKnow Mentorsis</h1>
+          <p className="lead">Know your likely KCET rank in seconds, before the counselling rush begins.</p>
+
+          <button type="button" className="vk-google" onClick={onSignIn} disabled={busy}>
+            <FaGoogle aria-hidden="true" />
+            <span>{busy ? "Redirecting to Google" : "Continue with Google"}</span>
+          </button>
+
+          {!isConfigured && (
+            <p className="vk-note" role="status">
+              {configFailed
+                ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
+                : "Supabase is not connected. Add the environment keys to enable sign in."}
+            </p>
+          )}
+          {error && (
+            <p className="vk-note err" role="alert">
+              {error}
+            </p>
+          )}
+
+          <ul className="vk-points">
+            <li>
+              <FaBolt aria-hidden="true" />
+              <span>
+                <b>Instant estimate.</b> Enter your PUC and KCET marks and get a rank range right away.
+              </span>
+            </li>
+            <li>
+              <FaDatabase aria-hidden="true" />
+              <span>
+                <b>Based on real data.</b> Compared with the 2026 and 2025 KCET rank lists.
+              </span>
+            </li>
+            <li>
+              <FaShieldAlt aria-hidden="true" />
+              <span>
+                <b>Private.</b> We only use Google to sign you in. Your marks are never saved.
+              </span>
+            </li>
+          </ul>
+        </section>
       </div>
-      <footer className="login-foot">
-        <p className="login-info">
-          VKnow Mentorsis is a KCET rank predictor and option entry helper for Karnataka CET students.
-        </p>
-        <nav className="login-links" aria-label="Legal">
+      <footer className="vk-foot">
+        <p style={{ margin: 0 }}>A KCET rank predictor for Karnataka CET students.</p>
+        <nav aria-label="Legal">
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
         </nav>
@@ -195,127 +337,67 @@ function Login({ onSignIn, busy, error }) {
   );
 }
 
-function Header({ user, view, setView, onSignOut }) {
+/* ------------------------------------------------------------------ */
+/* Header + Welcome                                                     */
+/* ------------------------------------------------------------------ */
+
+function Header({ user, onSignOut }) {
   const profile = profileOf(user);
-  const index = Math.max(0, NAV.findIndex((n) => n.id === view));
-
   return (
-    <>
-      <header className="header">
-        <div className="container header-inner">
-          <button type="button" className="wordmark" onClick={() => setView("home")} aria-label="Home">
-            vknow
-          </button>
-
-          <nav className="pill" aria-label="Primary" style={{ "--i": index }}>
-            <span className="pill-ind" aria-hidden="true" />
-            {NAV.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={view === item.id ? "pill-btn active" : "pill-btn"}
-                onClick={() => setView(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="header-right">
-            {profile.photo ? (
-              <img src={profile.photo} alt="" className="avatar" referrerPolicy="no-referrer" />
-            ) : (
-              <span className="avatar avatar-fallback">{profile.name.charAt(0).toUpperCase()}</span>
-            )}
-            <button type="button" className="round-btn" onClick={onSignOut} aria-label="Sign out">
-              <FaSignOutAlt />
-            </button>
-          </div>
+    <header className="vk-head">
+      <div className="vk-wrap vk-head-in">
+        <div className="vk-brand">
+          <i aria-hidden="true">V</i>
+          <span>VKnow</span>
         </div>
-      </header>
-
-      <nav className="tabbar" aria-label="Mobile" style={{ "--i": index }}>
-        <span className="tab-ind" aria-hidden="true" />
-        {NAV.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={view === item.id ? "tab active" : "tab"}
-              onClick={() => setView(item.id)}
-            >
-              <Icon aria-hidden="true" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-    </>
-  );
-}
-
-function Home({ user, setView }) {
-  const profile = profileOf(user);
-
-  return (
-    <div className="container home">
-      <section className="greet">
-        <h1 className="greet-title">
-          <span className="rise" style={{ "--d": "0ms" }}>
-            Hello,
-          </span>
-          <span className="rise greet-name" style={{ "--d": "110ms" }}>
-            {profile.first}
-          </span>
-        </h1>
-      </section>
-
-      <div className="tools">
-        {TOOLS.map((tool, i) => {
-          const Icon = tool.icon;
-          const style = { "--d": `${260 + i * 90}ms` };
-          if (!tool.live) {
-            return (
-              <div key={tool.id} className="tool tool-soon rise" style={style}>
-                <span className="tool-icon">
-                  <Icon aria-hidden="true" />
-                </span>
-                <span className="tool-title">{tool.title}</span>
-                <span className="soon">Soon</span>
-              </div>
-            );
-          }
-          return (
-            <button
-              key={tool.id}
-              type="button"
-              className="tool tool-live rise"
-              style={style}
-              onClick={() => setView(tool.id)}
-            >
-              <span className="tool-icon">
-                <Icon aria-hidden="true" />
-              </span>
-              <span className="tool-title">{tool.title}</span>
-              <FaArrowRight className="tool-arrow" aria-hidden="true" />
-            </button>
-          );
-        })}
+        <div className="vk-user">
+          <span className="vk-user-name">{profile.name}</span>
+          {profile.photo ? (
+            <img src={profile.photo} alt="" className="vk-avatar" referrerPolicy="no-referrer" />
+          ) : (
+            <span className="vk-avatar">{profile.name.charAt(0).toUpperCase()}</span>
+          )}
+          <button type="button" className="vk-icon-btn" onClick={onSignOut} aria-label="Sign out">
+            <FaSignOutAlt />
+          </button>
+        </div>
       </div>
-    </div>
+    </header>
   );
 }
+
+function Welcome({ user }) {
+  const { first } = profileOf(user);
+  return (
+    <section className="vk-welcome" aria-labelledby="vk-welcome-title">
+      <h1 id="vk-welcome-title">
+        Welcome, <span>{first}</span>
+      </h1>
+      <p>
+        Your KCET rank decides which colleges and courses you can aim for. This tool turns your PUC marks and KCET
+        score into an estimated rank range, so you can plan your options with confidence.
+      </p>
+      <p className="sub">
+        Enter your marks below. We combine 50% of your PCM and 50% of your KCET score, then compare it with the 2026 and
+        2025 rank lists to show where you are likely to stand.
+      </p>
+      <div className="vk-chips" aria-hidden="true">
+        <span>Free to use</span>
+        <span>Works on phone and PC</span>
+        <span>2026 and 2025 data</span>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Result                                                               */
+/* ------------------------------------------------------------------ */
 
 function RankResult({ result }) {
-  const main =
-    result.years.find((y) => y.res && (y.res.kind === "exact" || y.res.kind === "est")) ||
-    result.years.find((y) => y.res);
-  const edge = !!main && (main.res.kind === "below" || main.res.kind === "above");
-  const centre = !main ? 0 : edge ? main.res.edge : Math.round((main.res.a + main.res.b) / 2);
-
-  const rank = useCountUp(centre, 1400);
-  const score = useCountUp(result.score, 1100);
+  const est = useMemo(() => combine(result.years), [result.years]);
+  const low = useCountUp(est ? est.low : 0, 1200);
+  const high = useCountUp(est ? est.high : 0, 1200);
   const [on, setOn] = useState(false);
 
   useEffect(() => {
@@ -323,44 +405,62 @@ function RankResult({ result }) {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  if (!main) {
+  if (!est) {
     return (
-      <p className="notice" role="alert">
+      <p className="vk-note err" role="alert">
         Could not load the rank data. Make sure public/data/2026.txt and public/data/2025.txt are uploaded.
       </p>
     );
   }
 
+  const same = est.low === est.high && !est.open;
+
   return (
-    <div className="result rp-result">
-      <p className="label">Your score</p>
-      <p className="big">
-        {score.toFixed(2)}
-        <span className="big-unit"> %</span>
-      </p>
-      <div className="bar" aria-hidden="true">
-        <span className="bar-fill" style={{ width: on ? `${Math.max(3, Math.min(100, result.score))}%` : "0%" }} />
+    <div className="vk-res">
+      <p className="k">Your combined score</p>
+      <p className="vk-score">{result.score.toFixed(2)}%</p>
+      <div className="vk-bar" aria-hidden="true">
+        <i style={{ width: on ? `${Math.max(3, Math.min(100, result.score))}%` : "0%" }} />
       </div>
 
-      <p className="label rp-sec">Predicted rank · {main.year} data</p>
-      <p className="rp-big">
-        {edge ? (main.res.kind === "below" ? "Beyond " : "Better than ") : "≈ "}
-        {formatNumber(rank)}
-      </p>
+      <div className="vk-est">
+        <p className="k">Estimated rank</p>
+        {est.open ? (
+          <div className="vk-range">
+            <em>around</em>
+            <span>{formatNumber(low)}</span>
+            <em>or beyond</em>
+          </div>
+        ) : same ? (
+          <div className="vk-range">
+            <span>{formatNumber(low)}</span>
+          </div>
+        ) : (
+          <div className="vk-range">
+            <span>{formatNumber(low)}</span>
+            <em>to</em>
+            <span>{formatNumber(high)}</span>
+          </div>
+        )}
+        <small>
+          {est.used === 2
+            ? "Your rank is most likely between these two numbers, using both years of data."
+            : "Based on the one year of data that could be loaded."}
+        </small>
+      </div>
 
-      <div className="rp-ranges">
+      <div className="vk-years">
         {result.years.map((y) => (
-          <div className="rp-range" key={y.year}>
-            <span className="rp-yr">{y.year}</span>
+          <div className="vk-year" key={y.year}>
+            <span>{y.year}</span>
             {!y.res ? (
-              <b className="rp-rv">No data</b>
-            ) : y.res.kind === "below" || y.res.kind === "above" ? (
-              <b className="rp-rv">
-                {y.res.kind === "below" ? "Beyond " : "Better than "}
-                {formatNumber(y.res.edge)}
-              </b>
+              <b>No data</b>
+            ) : y.res.kind === "below" ? (
+              <b>Beyond {formatNumber(y.res.edge)}</b>
+            ) : y.res.kind === "above" ? (
+              <b>Better than {formatNumber(y.res.edge)}</b>
             ) : (
-              <b className="rp-rv">{rangeText(y.res)}</b>
+              <b>{rangeText(y.res)}</b>
             )}
             <small>
               {!y.res
@@ -375,23 +475,18 @@ function RankResult({ result }) {
         ))}
       </div>
 
-      <p className="rp-text">
-        {result.years
-          .filter((y) => y.res && y.res.a != null)
-          .map((y) => (
-            <span key={y.year}>
-              In <b>{y.year}</b>, this score came in at rank <b>{rangeText(y.res)}</b>.{" "}
-            </span>
-          ))}
-      </p>
-      <div className="rp-facts">
+      <div className="vk-facts">
         <span>PCM {result.pcm} / 300</span>
         <span>KCET {result.kcet} / 180</span>
       </div>
-      <p className="muted">Estimate for planning. Not official.</p>
+      <p className="vk-disc">This is an estimate for planning. It is not an official rank.</p>
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Rank predictor                                                       */
+/* ------------------------------------------------------------------ */
 
 function RankPredictor() {
   const [mode, setMode] = useState("subject");
@@ -404,6 +499,7 @@ function RankPredictor() {
   const [out, setOut] = useState(null);
   const [shown, setShown] = useState(0);
   const cache = useRef({});
+  const resultRef = useRef(null);
 
   const ok = (v, max) => v !== "" && Number(v) >= 0 && Number(v) <= max;
   const bad = (v, max) => v !== "" && !ok(v, max);
@@ -432,301 +528,146 @@ function RankPredictor() {
     setOut({ score, pcm, kcet: Number(kcet), years });
     setShown((n) => n + 1);
     setBusy(false);
+    // On phones the result sits below the form, so bring it into view.
+    if (window.matchMedia && window.matchMedia("(max-width: 899px)").matches) {
+      setTimeout(() => {
+        if (resultRef.current) resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    }
   };
 
+  const reset = () => {
+    setPhy("");
+    setChem("");
+    setMaths("");
+    setTotal("");
+    setKcet("");
+    setOut(null);
+  };
+
+  const subjectField = (label, value, setter) => (
+    <label className="vk-field">
+      <input
+        className={bad(value, 100) ? "vk-input bad" : "vk-input"}
+        type="number"
+        inputMode="decimal"
+        min="0"
+        max="100"
+        placeholder=" "
+        value={value}
+        onChange={(e) => setter(e.target.value)}
+        aria-invalid={bad(value, 100)}
+      />
+      <span className="vk-float">{label}</span>
+      {bad(value, 100) && <span className="vk-err">0 to 100 only</span>}
+    </label>
+  );
+
   return (
-    <div className="container page">
-      <style>{RP_CSS}</style>
-      <h1 className="page-title rise" style={{ "--d": "0ms" }}>
-        Rank Predictor
-      </h1>
+    <div className="vk-wrap vk-grid">
+      <form className="vk-card" onSubmit={onSubmit} noValidate>
+        <h2>Enter your marks</h2>
+        <p className="sub">Use marks from your PUC marks card and your KCET result.</p>
 
-      <div className="split">
-        <form className="card rise" style={{ "--d": "80ms" }} onSubmit={onSubmit} noValidate>
-          <p className="label">PUC marks (PCM)</p>
-          <div className="rp-seg" style={{ "--i": mode === "subject" ? 0 : 1 }}>
-            <span className="rp-seg-ind" aria-hidden="true" />
-            <button type="button" className={mode === "subject" ? "on" : ""} onClick={() => setMode("subject")}>
-              Subject-wise
-            </button>
-            <button type="button" className={mode === "total" ? "on" : ""} onClick={() => setMode("total")}>
-              Total marks
-            </button>
-          </div>
-
-          {mode === "subject" ? (
-            <div className="rp-three">
-              <label className="field">
-                <input className="input" type="number" inputMode="decimal" min="0" max="100" placeholder=" "
-                  value={phy} onChange={(e) => setPhy(e.target.value)} />
-                <span className="float">Physics / 100</span>
-                {bad(phy, 100) && <span className="error">0 to 100 only</span>}
-              </label>
-              <label className="field">
-                <input className="input" type="number" inputMode="decimal" min="0" max="100" placeholder=" "
-                  value={chem} onChange={(e) => setChem(e.target.value)} />
-                <span className="float">Chemistry / 100</span>
-                {bad(chem, 100) && <span className="error">0 to 100 only</span>}
-              </label>
-              <label className="field">
-                <input className="input" type="number" inputMode="decimal" min="0" max="100" placeholder=" "
-                  value={maths} onChange={(e) => setMaths(e.target.value)} />
-                <span className="float">Maths / 100</span>
-                {bad(maths, 100) && <span className="error">0 to 100 only</span>}
-              </label>
-            </div>
-          ) : (
-            <label className="field">
-              <input className="input" type="number" inputMode="decimal" min="0" max="300" placeholder=" "
-                value={total} onChange={(e) => setTotal(e.target.value)} />
-              <span className="float">PCM total / 300</span>
-              {bad(total, 300) && <span className="error">0 to 300 only</span>}
-            </label>
-          )}
-          {mode === "subject" && pcmValid && (
-            <p className="rp-hint">
-              PCM total: <b>{pcm}</b> / 300
-            </p>
-          )}
-
-          <p className="label rp-sec">KCET marks</p>
-          <label className="field">
-            <input className="input" type="number" inputMode="decimal" min="0" max="180" step="0.25" placeholder=" "
-              value={kcet} onChange={(e) => setKcet(e.target.value)} />
-            <span className="float">KCET marks / 180</span>
-            {bad(kcet, 180) && <span className="error">0 to 180 only</span>}
-          </label>
-
-          <button type="submit" className="btn btn-dark btn-block" disabled={!valid || busy}>
-            <span>{busy ? "Fetching data" : "Predict"}</span>
-            <FaArrowRight className="nudge" aria-hidden="true" />
+        <span className="vk-label">PUC marks (PCM)</span>
+        <div className="vk-seg" style={{ "--i": mode === "subject" ? 0 : 1 }} role="tablist">
+          <span className="vk-seg-ind" aria-hidden="true" />
+          <button type="button" role="tab" aria-selected={mode === "subject"} className={mode === "subject" ? "on" : ""} onClick={() => setMode("subject")}>
+            Subject-wise
           </button>
-        </form>
-
-        <div className="card card-soft rise" style={{ "--d": "160ms" }} aria-live="polite">
-          {out ? (
-            <RankResult key={shown} result={out} />
-          ) : (
-            <div className="empty">
-              <FaChartLine aria-hidden="true" />
-            </div>
-          )}
+          <button type="button" role="tab" aria-selected={mode === "total"} className={mode === "total" ? "on" : ""} onClick={() => setMode("total")}>
+            Total marks
+          </button>
         </div>
+
+        {mode === "subject" ? (
+          <div className="vk-three">
+            {subjectField("Physics / 100", phy, setPhy)}
+            {subjectField("Chemistry / 100", chem, setChem)}
+            {subjectField("Maths / 100", maths, setMaths)}
+          </div>
+        ) : (
+          <label className="vk-field">
+            <input
+              className={bad(total, 300) ? "vk-input bad" : "vk-input"}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="300"
+              placeholder=" "
+              value={total}
+              onChange={(e) => setTotal(e.target.value)}
+              aria-invalid={bad(total, 300)}
+            />
+            <span className="vk-float">PCM total / 300</span>
+            {bad(total, 300) && <span className="vk-err">0 to 300 only</span>}
+          </label>
+        )}
+        {mode === "subject" && pcmValid && (
+          <p className="vk-hint">
+            PCM total: <b>{pcm}</b> / 300
+          </p>
+        )}
+
+        <span className="vk-label vk-sec">KCET marks</span>
+        <label className="vk-field">
+          <input
+            className={bad(kcet, 180) ? "vk-input bad" : "vk-input"}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max="180"
+            step="0.25"
+            placeholder=" "
+            value={kcet}
+            onChange={(e) => setKcet(e.target.value)}
+            aria-invalid={bad(kcet, 180)}
+          />
+          <span className="vk-float">KCET marks / 180</span>
+          {bad(kcet, 180) && <span className="vk-err">0 to 180 only</span>}
+        </label>
+
+        {valid && (
+          <div className="vk-preview" aria-live="polite">
+            <span>Combined score</span>
+            <b>{score.toFixed(2)}%</b>
+          </div>
+        )}
+
+        <div className="vk-actions">
+          <button type="submit" className="vk-btn" disabled={!valid || busy}>
+            <span>{busy ? "Checking rank data" : "Predict my rank"}</span>
+            {!busy && <FaArrowRight aria-hidden="true" />}
+          </button>
+          <button type="button" className="vk-btn vk-btn-ghost" onClick={reset} aria-label="Clear all marks">
+            <FaRedoAlt aria-hidden="true" />
+          </button>
+        </div>
+      </form>
+
+      <div className="vk-card vk-sticky" ref={resultRef} aria-live="polite" style={{ scrollMarginTop: 80 }}>
+        {out ? (
+          <RankResult key={shown} result={out} />
+        ) : (
+          <div className="vk-empty">
+            <b>Your rank will show here</b>
+            <p>Fill in your PCM and KCET marks, then tap Predict my rank.</p>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function OptionEntry({ user }) {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [college, setCollege] = useState("");
-  const [course, setCourse] = useState("");
-  const [flash, setFlash] = useState("");
-  const [leaving, setLeaving] = useState("");
-
-  const load = useCallback(async () => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const { data, error: err } = await supabase
-      .from("options")
-      .select("id, college, course, position")
-      .eq("user_id", user.id)
-      .order("position", { ascending: true });
-    if (err) {
-      setError("Could not load your list.");
-    } else {
-      setItems(data || []);
-      setError("");
-    }
-    setLoading(false);
-  }, [user.id]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const add = async (e) => {
-    e.preventDefault();
-    const c = college.trim();
-    const b = course.trim();
-    if (!c || !b || !supabase) return;
-    setSaving(true);
-    setError("");
-    const nextPosition = items.length ? Math.max(...items.map((x) => x.position)) + 1 : 1;
-    const { data, error: err } = await supabase
-      .from("options")
-      .insert({ user_id: user.id, college: c, course: b, position: nextPosition })
-      .select("id, college, course, position")
-      .single();
-    if (err) {
-      setError("Could not save. Try again.");
-    } else {
-      setItems((list) => [...list, data]);
-      setCollege("");
-      setCourse("");
-    }
-    setSaving(false);
-  };
-
-  const move = async (index, dir) => {
-    const target = index + dir;
-    if (target < 0 || target >= items.length || !supabase) return;
-    const a = items[index];
-    const b = items[target];
-    const next = [...items];
-    next[index] = { ...b, position: a.position };
-    next[target] = { ...a, position: b.position };
-    setItems(next);
-    setFlash(a.id);
-    setTimeout(() => setFlash(""), 600);
-    setError("");
-    const [r1, r2] = await Promise.all([
-      supabase.from("options").update({ position: b.position }).eq("id", a.id),
-      supabase.from("options").update({ position: a.position }).eq("id", b.id),
-    ]);
-    if (r1.error || r2.error) {
-      setError("Could not save the order.");
-      load();
-    }
-  };
-
-  const remove = (id) => {
-    if (!supabase) return;
-    setLeaving(id);
-    setTimeout(async () => {
-      const previous = items;
-      setItems((list) => list.filter((x) => x.id !== id));
-      setLeaving("");
-      const { error: err } = await supabase.from("options").delete().eq("id", id);
-      if (err) {
-        setItems(previous);
-        setError("Could not remove.");
-      }
-    }, 260);
-  };
-
-  return (
-    <div className="container page">
-      <h1 className="page-title rise" style={{ "--d": "0ms" }}>
-        Option Entry
-      </h1>
-
-      <div className="split">
-        <form className="card rise" style={{ "--d": "80ms" }} onSubmit={add}>
-          <label className="field">
-            <input
-              className="input"
-              type="text"
-              maxLength={200}
-              placeholder=" "
-              value={college}
-              onChange={(e) => setCollege(e.target.value)}
-            />
-            <span className="float">College</span>
-          </label>
-          <label className="field">
-            <input
-              className="input"
-              type="text"
-              maxLength={200}
-              placeholder=" "
-              value={course}
-              onChange={(e) => setCourse(e.target.value)}
-            />
-            <span className="float">Course</span>
-          </label>
-          <button
-            type="submit"
-            className="btn btn-dark btn-block"
-            disabled={!college.trim() || !course.trim() || saving}
-          >
-            <FaPlus aria-hidden="true" />
-            <span>{saving ? "Saving" : "Add"}</span>
-          </button>
-          {error && (
-            <p className="notice" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
-
-        <div className="card card-soft rise" style={{ "--d": "160ms" }}>
-          <div className="list-head">
-            <span className="label">Priority</span>
-            <span className="count">{items.length}</span>
-          </div>
-          {loading ? (
-            <div className="empty">
-              <span className="spinner" />
-            </div>
-          ) : items.length === 0 ? (
-            <div className="empty">
-              <FaListOl aria-hidden="true" />
-            </div>
-          ) : (
-            <ol className="list">
-              {items.map((item, i) => {
-                const cls = ["row"];
-                if (flash === item.id) cls.push("row-flash");
-                if (leaving === item.id) cls.push("row-out");
-                return (
-                  <li key={item.id} className={cls.join(" ")}>
-                    <span className="row-index">{i + 1}</span>
-                    <span className="row-body">
-                      <span className="row-title">{item.college}</span>
-                      <span className="row-sub">{item.course}</span>
-                    </span>
-                    <span className="row-actions">
-                      <button
-                        type="button"
-                        className="round-btn round-btn-light"
-                        onClick={() => move(i, -1)}
-                        disabled={i === 0}
-                        aria-label="Move up"
-                      >
-                        <FaArrowUp />
-                      </button>
-                      <button
-                        type="button"
-                        className="round-btn round-btn-light"
-                        onClick={() => move(i, 1)}
-                        disabled={i === items.length - 1}
-                        aria-label="Move down"
-                      >
-                        <FaArrowDown />
-                      </button>
-                      <button
-                        type="button"
-                        className="round-btn round-btn-light"
-                        onClick={() => remove(item.id)}
-                        aria-label="Remove"
-                      >
-                        <FaTrashAlt />
-                      </button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ */
+/* App                                                                  */
+/* ------------------------------------------------------------------ */
 
 export default function Vknow() {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [view, setView] = useState("home");
 
   useEffect(() => {
     const stop = watchAuth((u) => {
@@ -740,10 +681,6 @@ export default function Vknow() {
     };
   }, []);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [view]);
-
   const handleSignIn = async () => {
     setError("");
     setBusy(true);
@@ -753,7 +690,7 @@ export default function Vknow() {
       if (e && e.message === "not-configured") {
         setError("Sign in is unavailable until Supabase is connected.");
       } else {
-        setError("Could not sign in. Try again.");
+        setError("Could not sign in. Check your connection and try again.");
       }
       setBusy(false);
     }
@@ -761,29 +698,33 @@ export default function Vknow() {
 
   const handleSignOut = async () => {
     await signOutUser();
-    setView("home");
   };
 
+  let body;
   if (!ready) {
-    return (
-      <div className="splash" role="status" aria-label="Loading">
-        <span className="spinner" />
+    body = (
+      <div className="vk-splash" role="status" aria-label="Loading">
+        <span className="vk-spin" />
       </div>
+    );
+  } else if (!user) {
+    body = <Login onSignIn={handleSignIn} busy={busy} error={error} />;
+  } else {
+    body = (
+      <>
+        <Header user={user} onSignOut={handleSignOut} />
+        <div className="vk-wrap">
+          <Welcome user={user} />
+        </div>
+        <RankPredictor />
+      </>
     );
   }
 
-  if (!user) {
-    return <Login onSignIn={handleSignIn} busy={busy} error={error} />;
-  }
-
   return (
-    <div className="app">
-      <Header user={user} view={view} setView={setView} onSignOut={handleSignOut} />
-      <main className="main" key={view}>
-        {view === "home" && <Home user={user} setView={setView} />}
-        {view === "rank" && <RankPredictor />}
-        {view === "options" && <OptionEntry user={user} />}
-      </main>
+    <div className="vk">
+      <style>{CSS}</style>
+      {body}
     </div>
   );
 }
