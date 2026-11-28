@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FaGoogle, FaSignOutAlt, FaArrowRight, FaRedoAlt, FaShieldAlt, FaBolt, FaDatabase } from "react-icons/fa";
 import { isConfigured, configFailed, watchAuth, signInWithGoogle, signOutUser } from "./supabase";
 
 /* ------------------------------------------------------------------ */
@@ -11,16 +10,12 @@ function profileOf(user) {
   const full = meta.full_name || meta.name || "";
   const fallback = user && user.email ? user.email.split("@")[0] : "Student";
   const name = full || fallback;
-  return {
-    name,
-    first: name.split(" ")[0],
-    photo: meta.avatar_url || meta.picture || "",
-  };
+  return { name, first: name.split(" ")[0] };
 }
 
 const formatNumber = (n) => new Intl.NumberFormat("en-IN").format(Math.round(n));
 
-function useCountUp(target, duration = 1100) {
+function useCountUp(target, duration = 1200) {
   const [value, setValue] = useState(0);
   useEffect(() => {
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32,8 +27,7 @@ function useCountUp(target, duration = 1100) {
     const start = performance.now();
     const tick = (now) => {
       const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setValue(target * eased);
+      setValue(target * (1 - Math.pow(1 - p, 4)));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -115,11 +109,11 @@ async function fetchYear(year, cache) {
   throw new Error("missing");
 }
 
-/* Turn every year's lookup into one overall estimate: the lowest and highest rank across both years. */
+/* One overall estimate: the lowest and highest rank across both years. */
 function combine(years) {
   let low = Infinity;
   let high = -Infinity;
-  let open = false; // true when the score is weaker than the data covers
+  let open = false;
   let used = 0;
   for (const y of years) {
     const r = y.res;
@@ -142,133 +136,155 @@ function combine(years) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Styles (self contained so the page looks right on its own)           */
+/* Styles                                                               */
 /* ------------------------------------------------------------------ */
 
 const CSS = `
-:root{
-  --bg:#f4f6fb;--surface:#ffffff;--ink:#0e1a2e;--muted:#5c6b82;--line:#dfe5f0;
-  --brand:#2446e8;--brand-2:#5b7bff;--brand-soft:#e8edff;--good:#0f9d6b;--warn:#b4561b;--bad:#c2362b;
-  --radius:20px;--shadow:0 1px 2px rgba(14,26,46,.05),0 12px 32px -12px rgba(14,26,46,.18);
-  --font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
-}
-.vk *{box-sizing:border-box}
-.vk{font-family:var(--font);color:var(--ink);background:var(--bg);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-.vk button,.vk input{font-family:inherit}
-.vk a{color:inherit}
-.vk :focus-visible{outline:3px solid var(--brand-2);outline-offset:2px;border-radius:10px}
-.vk .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.vk-wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 20px}
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap");
 
-/* splash */
-.vk-splash{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg)}
-.vk-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:vkSpin .8s linear infinite}
+.vk{
+  --cobalt:#1e35e6;--cobalt-deep:#1527b8;--ink:#0c1126;--muted:#667089;--line:#d9ddea;--sun:#ffd43b;--paper:#ffffff;--bad:#d23a2e;
+  --display:"Bricolage Grotesque","Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+  font-family:var(--body);color:var(--ink);background:var(--paper);min-height:100vh;min-height:100dvh;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden
+}
+.vk *,.vk *::before,.vk *::after{box-sizing:border-box}
+.vk button,.vk input{font-family:inherit;color:inherit}
+.vk a{color:inherit}
+.vk :focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:6px}
+.vk-wrap{width:100%;max-width:1120px;margin:0 auto;padding:0 clamp(20px,5vw,40px)}
+
+/* line-by-line reveal */
+.vk-line{display:block;overflow:hidden;padding-bottom:.08em;margin-bottom:-.08em}
+.vk-line>span{display:block;transform:translateY(108%);animation:vkRise 1s var(--ease) forwards;animation-delay:var(--d,0ms)}
+.vk-fade{opacity:0;animation:vkFade 1s var(--ease) forwards;animation-delay:var(--d,0ms)}
+@keyframes vkRise{to{transform:none}}
+@keyframes vkFade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* loading */
+.vk-splash{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--cobalt)}
+.vk-spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:vkSpin .8s linear infinite}
 @keyframes vkSpin{to{transform:rotate(360deg)}}
 
+/* shared cobalt surface with drifting light */
+.vk-blue{position:relative;background:var(--cobalt);color:#fff;overflow:hidden;isolation:isolate}
+.vk-orb{position:absolute;z-index:-1;border-radius:50%;filter:blur(70px);pointer-events:none;will-change:transform}
+.vk-orb.a{width:60vmax;height:60vmax;left:-20vmax;top:-30vmax;background:radial-gradient(circle,#4a63ff 0%,rgba(74,99,255,0) 70%);animation:vkDriftA 18s ease-in-out infinite alternate}
+.vk-orb.b{width:46vmax;height:46vmax;right:-16vmax;bottom:-24vmax;background:radial-gradient(circle,rgba(255,212,59,.55) 0%,rgba(255,212,59,0) 70%);animation:vkDriftB 22s ease-in-out infinite alternate}
+@keyframes vkDriftA{to{transform:translate(18vmax,10vmax) scale(1.15)}}
+@keyframes vkDriftB{to{transform:translate(-14vmax,-8vmax) scale(1.1)}}
+
 /* login */
-.vk-login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden;background:
-  radial-gradient(900px 500px at 15% -10%,#dbe3ff 0%,transparent 60%),
-  radial-gradient(800px 500px at 100% 110%,#d6f3e8 0%,transparent 60%),var(--bg)}
-.vk-login-main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
-.vk-login-card{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:40px 28px 28px;text-align:center;box-shadow:var(--shadow);animation:vkIn .7s cubic-bezier(.22,1,.36,1) both}
-.vk-logo{width:56px;height:56px;margin:0 auto 18px;border-radius:18px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:24px;letter-spacing:-1px;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
-.vk-login h1{font-size:clamp(26px,6vw,32px);line-height:1.15;letter-spacing:-.8px;margin:0 0 10px;font-weight:800}
-.vk-login p.lead{margin:0 auto 26px;color:var(--muted);font-size:15.5px;line-height:1.6;max-width:34ch}
-.vk-google{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 18px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;font-weight:650;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
-.vk-google:hover:not(:disabled){transform:translateY(-1px);border-color:#c7d1e6;box-shadow:0 8px 20px -10px rgba(14,26,46,.3)}
-.vk-google:active:not(:disabled){transform:none}
-.vk-google:disabled{opacity:.65;cursor:wait}
-.vk-google svg{font-size:18px;color:#ea4335}
-.vk-points{list-style:none;margin:24px 0 0;padding:20px 0 0;border-top:1px solid var(--line);display:grid;gap:12px;text-align:left}
-.vk-points li{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--muted)}
-.vk-points svg{flex:none;margin-top:3px;color:var(--brand)}
-.vk-points b{color:var(--ink);font-weight:650}
-.vk-note{margin:16px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.5;text-align:left;background:#fff4ec;color:var(--warn);border:1px solid #f6d9c3}
-.vk-note.err{background:#fdeeed;color:var(--bad);border-color:#f5cdc9}
-.vk-foot{padding:20px;text-align:center;font-size:13px;color:var(--muted)}
-.vk-foot nav{display:flex;gap:18px;justify-content:center;margin-top:8px}
-.vk-foot a{text-decoration:none;font-weight:600}
-.vk-foot a:hover{text-decoration:underline}
+.vk-login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.vk-login-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:64px clamp(20px,5vw,40px) 32px}
+.vk-login h1{margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:.98;font-size:clamp(44px,11.5vw,112px)}
+.vk-login h1 em{font-style:normal;color:var(--sun)}
+.vk-login .lead{margin:clamp(22px,4vw,34px) auto 0;max-width:46ch;font-size:clamp(16px,2.6vw,19px);line-height:1.6;color:rgba(255,255,255,.82)}
+.vk-cta{margin-top:clamp(28px,5vw,40px);display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.vk-google{position:relative;overflow:hidden;width:min(100%,340px);height:60px;border:0;border-radius:99px;background:#fff;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.vk-google::before{content:"";position:absolute;inset:0;background:var(--sun);transform:translateY(101%);transition:transform .5s var(--ease)}
+.vk-google span{position:relative}
+.vk-google:hover:not(:disabled)::before{transform:none}
+.vk-google:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 18px 40px -14px rgba(0,0,0,.45)}
+.vk-google:active:not(:disabled){transform:scale(.98)}
+.vk-google:disabled{opacity:.7;cursor:wait}
+.vk-small{margin:0;font-size:13.5px;color:rgba(255,255,255,.7)}
+.vk-msg{margin:0;max-width:44ch;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.5;background:rgba(255,255,255,.12);color:#fff}
+.vk-msg.err{background:#fff;color:var(--bad);font-weight:600}
+.vk-foot{padding:24px clamp(20px,5vw,40px) 30px;display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:center;align-items:center;font-size:13.5px;color:rgba(255,255,255,.72)}
+.vk-foot nav{display:flex;gap:22px}
+.vk-foot a{text-decoration:none;font-weight:600;color:#fff;background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .4s var(--ease)}
+.vk-foot a:hover{background-size:100% 1.5px}
 
-/* header */
-.vk-head{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.vk-head-in{height:64px;display:flex;align-items:center;justify-content:space-between}
-.vk-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.5px}
-.vk-brand i{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-style:normal;color:#fff;font-size:15px;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
-.vk-user{display:flex;align-items:center;gap:10px}
-.vk-user-name{font-size:14px;font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vk-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-weight:800}
-.vk-icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .2s}
-.vk-icon-btn:hover{background:var(--brand-soft)}
+/* hero after login */
+.vk-hero{border-radius:0 0 clamp(28px,6vw,64px) clamp(28px,6vw,64px)}
+.vk-top{display:flex;justify-content:flex-end;align-items:center;gap:20px;height:72px;font-size:14.5px}
+.vk-top span{color:rgba(255,255,255,.8);font-weight:500}
+.vk-out{background:none;border:0;padding:6px 0;font-size:14.5px;font-weight:700;cursor:pointer;background:linear-gradient(currentColor,currentColor) 0 100%/100% 1.5px no-repeat;transition:background-size .4s var(--ease),color .3s}
+.vk-out:hover{background-size:0 1.5px;color:var(--sun)}
+.vk-welcome{text-align:center;padding:clamp(36px,8vw,88px) 0 clamp(48px,8vw,96px)}
+.vk-welcome h1{margin:0;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:1;font-size:clamp(48px,12vw,128px)}
+.vk-welcome h1 em{font-style:normal;color:var(--sun)}
+.vk-welcome p{margin:clamp(20px,3.5vw,30px) auto 0;max-width:54ch;font-size:clamp(16px,2.5vw,19px);line-height:1.65;color:rgba(255,255,255,.84)}
+.vk-steps{list-style:none;margin:clamp(36px,6vw,64px) auto 0;padding:0;max-width:880px;display:grid;gap:0;grid-template-columns:1fr;text-align:left}
+.vk-steps li{padding:18px 0;border-top:1px solid rgba(255,255,255,.22);display:grid;grid-template-columns:36px 1fr;gap:6px;font-size:15px;line-height:1.55;color:rgba(255,255,255,.82)}
+.vk-steps b{display:block;color:#fff;font-weight:700;font-size:16px;margin-bottom:2px}
+.vk-steps i{font-style:normal;font-family:var(--display);font-weight:700;color:var(--sun)}
+@media(min-width:760px){.vk-steps{grid-template-columns:repeat(3,1fr);gap:32px}.vk-steps li{grid-template-columns:1fr;padding:18px 0 0}.vk-steps i{margin-bottom:8px}}
 
-/* welcome */
-.vk-welcome{text-align:center;padding:clamp(40px,8vw,84px) 0 clamp(28px,5vw,48px);animation:vkIn .8s cubic-bezier(.22,1,.36,1) both}
-.vk-welcome h1{margin:0 auto;font-size:clamp(34px,7.5vw,64px);line-height:1.05;letter-spacing:-2px;font-weight:800;max-width:16ch}
-.vk-welcome h1 span{color:var(--brand)}
-.vk-welcome p{margin:18px auto 0;max-width:56ch;color:var(--muted);font-size:clamp(15.5px,2.4vw,18px);line-height:1.65}
-.vk-welcome p.sub{margin-top:12px;font-size:clamp(14px,2vw,15.5px)}
-.vk-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:24px}
-.vk-chips span{font-size:13px;font-weight:600;padding:8px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
+/* predictor layout: open, no boxes */
+.vk-main{padding:clamp(44px,8vw,96px) 0 clamp(56px,9vw,110px)}
+.vk-cols{display:grid;grid-template-columns:1fr;gap:clamp(48px,9vw,72px)}
+@media(min-width:920px){.vk-cols{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0}.vk-right{padding-left:clamp(40px,6vw,88px);border-left:1px solid var(--line)}.vk-stick{position:sticky;top:32px}}
+.vk h2{margin:0 0 6px;font-family:var(--display);font-weight:700;letter-spacing:-.03em;font-size:clamp(28px,4.5vw,38px);line-height:1.1}
+.vk-sub{margin:0 0 clamp(28px,5vw,40px);color:var(--muted);font-size:15.5px;line-height:1.6;max-width:42ch}
 
-/* layout */
-.vk-grid{display:grid;gap:20px;padding-bottom:56px;grid-template-columns:1fr;align-items:start}
-@media(min-width:900px){.vk-grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px}.vk-sticky{position:sticky;top:88px}}
-.vk-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(20px,4vw,30px);box-shadow:var(--shadow)}
-.vk-card h2{margin:0 0 4px;font-size:20px;letter-spacing:-.4px}
-.vk-card .sub{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.5}
+/* tabs */
+.vk-tabs{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;margin-bottom:clamp(24px,4vw,34px);border-bottom:1px solid var(--line)}
+.vk-tabs button{background:none;border:0;padding:10px 22px 12px 0;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer;text-align:left;transition:color .3s}
+.vk-tabs button+button{padding-left:22px}
+.vk-tabs button.on{color:var(--ink)}
+.vk-tabs .ind{position:absolute;left:0;bottom:-1px;height:2.5px;width:50%;background:var(--cobalt);transform:translateX(calc(var(--i)*100%));transition:transform .55s var(--ease)}
 
-/* form */
-.vk-label{display:block;font-size:13.5px;font-weight:650;margin:0 0 8px}
-.vk-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin-bottom:16px}
-.vk-seg-ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--surface);box-shadow:0 2px 8px -2px rgba(14,26,46,.18);transform:translateX(calc(var(--i)*100%));transition:transform .4s cubic-bezier(.22,1,.36,1)}
-.vk-seg button{position:relative;z-index:1;background:none;border:0;padding:11px 8px;font-size:14px;font-weight:650;color:var(--muted);cursor:pointer;transition:color .25s}
-.vk-seg button.on{color:var(--ink)}
-.vk-three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.vk-field{display:block;position:relative}
-.vk-input{width:100%;height:56px;padding:22px 12px 6px;font-size:17px;font-weight:600;color:var(--ink);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;transition:border-color .2s,box-shadow .2s;-moz-appearance:textfield}
-.vk-input::-webkit-outer-spin-button,.vk-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.vk-input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-soft)}
-.vk-input.bad{border-color:var(--bad);box-shadow:0 0 0 4px #fdeeed}
-.vk-float{position:absolute;left:13px;top:18px;font-size:14px;color:var(--muted);pointer-events:none;transition:all .18s;transform-origin:left top;white-space:nowrap}
-.vk-input:focus + .vk-float,.vk-input:not(:placeholder-shown) + .vk-float{top:8px;font-size:11.5px;font-weight:650;color:var(--brand)}
-.vk-err{display:block;margin-top:6px;font-size:12.5px;color:var(--bad);font-weight:550}
-.vk-hint{margin:8px 2px 0;font-size:13px;color:var(--muted)}
-.vk-sec{margin-top:22px}
-.vk-preview{margin-top:20px;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:14px;background:var(--brand-soft);font-size:14px;font-weight:600}
-.vk-preview b{font-size:20px;letter-spacing:-.5px;color:var(--brand);font-variant-numeric:tabular-nums}
-.vk-actions{display:flex;gap:10px;margin-top:20px}
-.vk-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:54px;border:0;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2));transition:transform .2s,box-shadow .2s,opacity .2s;box-shadow:0 10px 24px -10px rgba(36,70,232,.6)}
-.vk-btn:hover:not(:disabled){transform:translateY(-1px)}
-.vk-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
-.vk-btn-ghost{flex:none;width:54px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
-.vk-btn-ghost:hover:not(:disabled){background:var(--bg)}
+/* fields: underline only */
+.vk-row{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,3vw,28px)}
+.vk-f{position:relative;display:block;margin-bottom:6px}
+.vk-lab{display:block;font-size:13.5px;font-weight:600;color:var(--muted);margin-bottom:2px;transition:color .3s}
+.vk-f:focus-within .vk-lab{color:var(--cobalt)}
+.vk-in{display:block;width:100%;background:transparent;border:0;border-bottom:1.5px solid var(--line);border-radius:0;padding:6px 0 10px;font-family:var(--display);font-weight:700;letter-spacing:-.02em;font-size:clamp(28px,5vw,38px);line-height:1.15;-moz-appearance:textfield;appearance:textfield}
+.vk-in::placeholder{color:#c6cbdc}
+.vk-in::-webkit-outer-spin-button,.vk-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.vk-in:focus{outline:none}
+.vk-f::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2.5px;background:var(--cobalt);transform:scaleX(0);transform-origin:left;transition:transform .55s var(--ease)}
+.vk-f:focus-within::after{transform:scaleX(1)}
+.vk-f.bad::after{background:var(--bad);transform:scaleX(1)}
+.vk-err{display:block;margin-top:8px;font-size:13px;font-weight:600;color:var(--bad)}
+.vk-hint{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.vk-hint b{color:var(--ink)}
+.vk-gap{height:clamp(28px,5vw,40px)}
 
-/* result */
-.vk-empty{min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:var(--muted)}
-.vk-empty b{color:var(--ink);font-size:17px}
-.vk-empty p{margin:0;max-width:32ch;font-size:14px;line-height:1.55}
-.vk-res{text-align:center;animation:vkIn .6s cubic-bezier(.22,1,.36,1) both}
-.vk-res .k{font-size:13.5px;font-weight:650;color:var(--muted);margin:0}
-.vk-score{font-size:clamp(32px,6vw,40px);font-weight:800;letter-spacing:-1px;margin:4px 0 12px;font-variant-numeric:tabular-nums}
-.vk-bar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden}
-.vk-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),var(--brand-2));transition:width 1.2s cubic-bezier(.22,1,.36,1)}
-.vk-est{margin-top:26px;padding:24px 14px;border-radius:20px;background:linear-gradient(160deg,#101d3a,#1b2f66);color:#fff}
-.vk-est .k{color:#b9c6ee}
-.vk-range{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:6px 14px;margin:8px 0 4px;font-weight:800;letter-spacing:-1.5px;font-size:clamp(32px,8.5vw,52px);line-height:1.1;font-variant-numeric:tabular-nums}
-.vk-range em{font-style:normal;font-weight:500;font-size:.55em;color:#9fb0e6;letter-spacing:0}
-.vk-est small{display:block;color:#b9c6ee;font-size:13px;line-height:1.5;margin-top:8px}
-.vk-years{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.vk-year{padding:14px 10px;border-radius:16px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-.vk-year span{font-size:13px;font-weight:700;color:var(--brand)}
-.vk-year b{font-size:clamp(15px,3.6vw,18px);letter-spacing:-.3px;font-variant-numeric:tabular-nums}
-.vk-year small{font-size:11.5px;color:var(--muted)}
-.vk-facts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
-.vk-facts span{font-size:12.5px;font-weight:650;padding:7px 12px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}
-.vk-disc{margin:16px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5}
+.vk-go{position:relative;overflow:hidden;display:block;width:100%;height:64px;margin-top:clamp(32px,5vw,44px);border:0;border-radius:99px;background:var(--cobalt);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),opacity .3s}
+.vk-go::before{content:"";position:absolute;inset:0;background:var(--ink);transform:translateY(101%);transition:transform .5s var(--ease)}
+.vk-go span{position:relative}
+.vk-go:hover:not(:disabled)::before{transform:none}
+.vk-go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 20px 36px -16px rgba(30,53,230,.7)}
+.vk-go:active:not(:disabled){transform:scale(.985)}
+.vk-go:disabled{opacity:.3;cursor:not-allowed}
+.vk-clear{display:block;margin:18px auto 0;background:none;border:0;padding:6px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:color .3s}
+.vk-clear:hover{color:var(--ink)}
 
-@keyframes vkIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@media(max-width:480px){.vk-user-name{display:none}.vk-three{gap:8px}.vk-input{padding-left:10px;font-size:16px}.vk-float{left:11px;font-size:13px}}
-@media(prefers-reduced-motion:reduce){.vk *{animation:none!important;transition:none!important}}
+/* result side */
+.vk-k{margin:0;font-size:13.5px;font-weight:600;color:var(--muted)}
+.vk-live{margin:4px 0 0;font-family:var(--display);font-weight:800;letter-spacing:-.05em;line-height:1;font-size:clamp(64px,13vw,120px);font-variant-numeric:tabular-nums;color:var(--ink);transition:color .5s var(--ease)}
+.vk-live small{font-size:.38em;letter-spacing:-.02em;margin-left:4px;color:var(--muted)}
+.vk-live.idle{color:#cdd2e3}
+.vk-track{height:3px;margin-top:20px;background:var(--line);border-radius:3px;overflow:hidden}
+.vk-track i{display:block;height:100%;background:var(--cobalt);border-radius:3px;transition:width .9s var(--ease)}
+
+.vk-rank{margin-top:clamp(36px,6vw,56px)}
+.vk-big{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .3em;font-family:var(--display);font-weight:800;letter-spacing:-.05em;line-height:1.02;font-size:clamp(44px,10.5vw,92px);color:var(--cobalt);font-variant-numeric:tabular-nums}
+.vk-big em{font-style:normal;font-weight:500;letter-spacing:0;font-size:.32em;color:var(--muted)}
+.vk-note{margin:14px 0 0;max-width:44ch;font-size:15px;line-height:1.6;color:var(--muted)}
+.vk-yrs{margin-top:clamp(28px,5vw,40px)}
+.vk-yr{display:grid;grid-template-columns:70px 1fr;gap:4px 12px;align-items:baseline;padding:16px 0;border-top:1px solid var(--line);opacity:0;animation:vkFade .9s var(--ease) forwards;animation-delay:var(--d,0ms)}
+.vk-yr:last-child{border-bottom:1px solid var(--line)}
+.vk-yr span{font-family:var(--display);font-weight:700;font-size:18px}
+.vk-yr b{font-family:var(--display);font-weight:700;font-size:clamp(20px,4.2vw,26px);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.vk-yr small{grid-column:2;font-size:13px;color:var(--muted)}
+.vk-facts{margin:20px 0 0;font-size:14px;color:var(--muted)}
+.vk-facts b{color:var(--ink)}
+.vk-disc{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.vk-wait{margin-top:clamp(36px,6vw,56px);max-width:36ch;font-size:15.5px;line-height:1.65;color:var(--muted)}
+.vk-bad{margin:0;padding:14px 16px;border-radius:14px;background:#fdeeed;color:var(--bad);font-weight:600;font-size:14.5px;line-height:1.5}
+.vk-pop{animation:vkPop .7s var(--ease) both}
+@keyframes vkPop{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+@media(prefers-reduced-motion:reduce){
+  .vk *,.vk *::before,.vk *::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}
+  .vk-line>span,.vk-fade,.vk-yr{transform:none;opacity:1}
+}
 `;
 
 /* ------------------------------------------------------------------ */
@@ -277,57 +293,53 @@ const CSS = `
 
 function Login({ onSignIn, busy, error }) {
   return (
-    <main className="vk-login">
-      <div className="vk-login-main">
-        <section className="vk-login-card" aria-labelledby="vk-login-title">
-          <div className="vk-logo" aria-hidden="true">
-            V
-          </div>
-          <h1 id="vk-login-title">VKnow Mentorsis</h1>
-          <p className="lead">Know your likely KCET rank in seconds, before the counselling rush begins.</p>
+    <main className="vk-login vk-blue">
+      <span className="vk-orb a" aria-hidden="true" />
+      <span className="vk-orb b" aria-hidden="true" />
 
+      <div className="vk-login-main">
+        <h1 aria-label="Know your KCET rank before counselling.">
+          <span className="vk-line" aria-hidden="true">
+            <span style={{ "--d": "80ms" }}>Know your</span>
+          </span>
+          <span className="vk-line" aria-hidden="true">
+            <span style={{ "--d": "180ms" }}>
+              <em>KCET rank</em>
+            </span>
+          </span>
+          <span className="vk-line" aria-hidden="true">
+            <span style={{ "--d": "280ms" }}>before counselling.</span>
+          </span>
+        </h1>
+
+        <p className="lead vk-fade" style={{ "--d": "650ms" }}>
+          Enter your PUC and KCET marks and see an estimated rank range, built from the 2026 and 2025 KCET rank lists.
+          It takes less than a minute.
+        </p>
+
+        <div className="vk-cta vk-fade" style={{ "--d": "800ms" }}>
           <button type="button" className="vk-google" onClick={onSignIn} disabled={busy}>
-            <FaGoogle aria-hidden="true" />
-            <span>{busy ? "Redirecting to Google" : "Continue with Google"}</span>
+            <span>{busy ? "Opening Google" : "Continue with Google"}</span>
           </button>
+          <p className="vk-small">Free. We only use Google to sign you in, and your marks are never saved.</p>
 
           {!isConfigured && (
-            <p className="vk-note" role="status">
+            <p className="vk-msg" role="status">
               {configFailed
                 ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
                 : "Supabase is not connected. Add the environment keys to enable sign in."}
             </p>
           )}
           {error && (
-            <p className="vk-note err" role="alert">
+            <p className="vk-msg err" role="alert">
               {error}
             </p>
           )}
-
-          <ul className="vk-points">
-            <li>
-              <FaBolt aria-hidden="true" />
-              <span>
-                <b>Instant estimate.</b> Enter your PUC and KCET marks and get a rank range right away.
-              </span>
-            </li>
-            <li>
-              <FaDatabase aria-hidden="true" />
-              <span>
-                <b>Based on real data.</b> Compared with the 2026 and 2025 KCET rank lists.
-              </span>
-            </li>
-            <li>
-              <FaShieldAlt aria-hidden="true" />
-              <span>
-                <b>Private.</b> We only use Google to sign you in. Your marks are never saved.
-              </span>
-            </li>
-          </ul>
-        </section>
+        </div>
       </div>
+
       <footer className="vk-foot">
-        <p style={{ margin: 0 }}>A KCET rank predictor for Karnataka CET students.</p>
+        <span>VKnow Mentorsis, a KCET rank predictor for Karnataka students.</span>
         <nav aria-label="Legal">
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
@@ -338,53 +350,64 @@ function Login({ onSignIn, busy, error }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Header + Welcome                                                     */
+/* Hero (welcome)                                                       */
 /* ------------------------------------------------------------------ */
 
-function Header({ user, onSignOut }) {
-  const profile = profileOf(user);
+function Hero({ user, onSignOut }) {
+  const { first, name } = profileOf(user);
   return (
-    <header className="vk-head">
-      <div className="vk-wrap vk-head-in">
-        <div className="vk-brand">
-          <i aria-hidden="true">V</i>
-          <span>VKnow</span>
-        </div>
-        <div className="vk-user">
-          <span className="vk-user-name">{profile.name}</span>
-          {profile.photo ? (
-            <img src={profile.photo} alt="" className="vk-avatar" referrerPolicy="no-referrer" />
-          ) : (
-            <span className="vk-avatar">{profile.name.charAt(0).toUpperCase()}</span>
-          )}
-          <button type="button" className="vk-icon-btn" onClick={onSignOut} aria-label="Sign out">
-            <FaSignOutAlt />
+    <section className="vk-blue vk-hero">
+      <span className="vk-orb a" aria-hidden="true" />
+      <span className="vk-orb b" aria-hidden="true" />
+      <div className="vk-wrap">
+        <div className="vk-top">
+          <span>{name}</span>
+          <button type="button" className="vk-out" onClick={onSignOut}>
+            Sign out
           </button>
         </div>
-      </div>
-    </header>
-  );
-}
 
-function Welcome({ user }) {
-  const { first } = profileOf(user);
-  return (
-    <section className="vk-welcome" aria-labelledby="vk-welcome-title">
-      <h1 id="vk-welcome-title">
-        Welcome, <span>{first}</span>
-      </h1>
-      <p>
-        Your KCET rank decides which colleges and courses you can aim for. This tool turns your PUC marks and KCET
-        score into an estimated rank range, so you can plan your options with confidence.
-      </p>
-      <p className="sub">
-        Enter your marks below. We combine 50% of your PCM and 50% of your KCET score, then compare it with the 2026 and
-        2025 rank lists to show where you are likely to stand.
-      </p>
-      <div className="vk-chips" aria-hidden="true">
-        <span>Free to use</span>
-        <span>Works on phone and PC</span>
-        <span>2026 and 2025 data</span>
+        <div className="vk-welcome">
+          <h1 aria-label={`Hello, ${first}.`}>
+            <span className="vk-line" aria-hidden="true">
+              <span style={{ "--d": "60ms" }}>Hello,</span>
+            </span>
+            <span className="vk-line" aria-hidden="true">
+              <span style={{ "--d": "170ms" }}>
+                <em>{first}.</em>
+              </span>
+            </span>
+          </h1>
+
+          <p className="vk-fade" style={{ "--d": "520ms" }}>
+            Your KCET rank decides which colleges and courses you can aim for. Here you can turn your PUC marks and KCET
+            score into an estimated rank, so you can plan your option entry with a clear idea of where you stand.
+          </p>
+
+          <ol className="vk-steps vk-fade" style={{ "--d": "700ms" }}>
+            <li>
+              <i>1</i>
+              <span>
+                <b>Enter your marks</b>
+                Add your Physics, Chemistry and Maths marks, and your KCET score out of 180.
+              </span>
+            </li>
+            <li>
+              <i>2</i>
+              <span>
+                <b>We combine them</b>
+                Half the weight goes to your PCM marks and half to your KCET marks.
+              </span>
+            </li>
+            <li>
+              <i>3</i>
+              <span>
+                <b>Compare with past years</b>
+                Your score is matched against the 2026 and 2025 rank lists to give a range.
+              </span>
+            </li>
+          </ol>
+        </div>
       </div>
     </section>
   );
@@ -396,62 +419,48 @@ function Welcome({ user }) {
 
 function RankResult({ result }) {
   const est = useMemo(() => combine(result.years), [result.years]);
-  const low = useCountUp(est ? est.low : 0, 1200);
-  const high = useCountUp(est ? est.high : 0, 1200);
-  const [on, setOn] = useState(false);
-
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setOn(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+  const low = useCountUp(est ? est.low : 0, 1300);
+  const high = useCountUp(est ? est.high : 0, 1300);
 
   if (!est) {
     return (
-      <p className="vk-note err" role="alert">
+      <p className="vk-bad" role="alert">
         Could not load the rank data. Make sure public/data/2026.txt and public/data/2025.txt are uploaded.
       </p>
     );
   }
 
-  const same = est.low === est.high && !est.open;
+  const single = est.low === est.high && !est.open;
 
   return (
-    <div className="vk-res">
-      <p className="k">Your combined score</p>
-      <p className="vk-score">{result.score.toFixed(2)}%</p>
-      <div className="vk-bar" aria-hidden="true">
-        <i style={{ width: on ? `${Math.max(3, Math.min(100, result.score))}%` : "0%" }} />
-      </div>
-
-      <div className="vk-est">
-        <p className="k">Estimated rank</p>
+    <div className="vk-rank vk-pop">
+      <p className="vk-k">Estimated rank</p>
+      <p className="vk-big">
         {est.open ? (
-          <div className="vk-range">
+          <>
             <em>around</em>
             <span>{formatNumber(low)}</span>
             <em>or beyond</em>
-          </div>
-        ) : same ? (
-          <div className="vk-range">
-            <span>{formatNumber(low)}</span>
-          </div>
+          </>
+        ) : single ? (
+          <span>{formatNumber(low)}</span>
         ) : (
-          <div className="vk-range">
+          <>
             <span>{formatNumber(low)}</span>
             <em>to</em>
             <span>{formatNumber(high)}</span>
-          </div>
+          </>
         )}
-        <small>
-          {est.used === 2
-            ? "Your rank is most likely between these two numbers, using both years of data."
-            : "Based on the one year of data that could be loaded."}
-        </small>
-      </div>
+      </p>
+      <p className="vk-note">
+        {est.used === 2
+          ? "Your rank is most likely between these two numbers, based on both years of data."
+          : "This is based on the one year of data that could be loaded."}
+      </p>
 
-      <div className="vk-years">
-        {result.years.map((y) => (
-          <div className="vk-year" key={y.year}>
+      <div className="vk-yrs">
+        {result.years.map((y, i) => (
+          <div className="vk-yr" key={y.year} style={{ "--d": `${250 + i * 120}ms` }}>
             <span>{y.year}</span>
             {!y.res ? (
               <b>No data</b>
@@ -464,28 +473,27 @@ function RankResult({ result }) {
             )}
             <small>
               {!y.res
-                ? "File not loaded"
+                ? "Rank file not loaded"
                 : y.res.kind === "est"
-                  ? "Interpolated range"
+                  ? "Estimated between two listed scores"
                   : y.res.kind === "exact"
-                    ? "Rank range for this score"
-                    : "Outside the data"}
+                    ? "Listed rank range for this score"
+                    : "Your score is outside this year's list"}
             </small>
           </div>
         ))}
       </div>
 
-      <div className="vk-facts">
-        <span>PCM {result.pcm} / 300</span>
-        <span>KCET {result.kcet} / 180</span>
-      </div>
-      <p className="vk-disc">This is an estimate for planning. It is not an official rank.</p>
+      <p className="vk-facts">
+        PCM <b>{result.pcm}</b> / 300 &nbsp;&nbsp; KCET <b>{result.kcet}</b> / 180
+      </p>
+      <p className="vk-disc">An estimate for planning, not an official rank.</p>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Rank predictor                                                       */
+/* Predictor                                                            */
 /* ------------------------------------------------------------------ */
 
 function RankPredictor() {
@@ -510,6 +518,7 @@ function RankPredictor() {
 
   // 50% PCM + 50% KCET
   const score = useMemo(() => (valid ? (pcm / 300) * 50 + (Number(kcet) / 180) * 50 : null), [valid, pcm, kcet]);
+  const liveScore = useCountUp(score || 0, 500);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -528,11 +537,10 @@ function RankPredictor() {
     setOut({ score, pcm, kcet: Number(kcet), years });
     setShown((n) => n + 1);
     setBusy(false);
-    // On phones the result sits below the form, so bring it into view.
-    if (window.matchMedia && window.matchMedia("(max-width: 899px)").matches) {
+    if (window.matchMedia && window.matchMedia("(max-width: 919px)").matches) {
       setTimeout(() => {
         if (resultRef.current) resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 80);
+      }, 120);
     }
   };
 
@@ -545,117 +553,88 @@ function RankPredictor() {
     setOut(null);
   };
 
-  const subjectField = (label, value, setter) => (
-    <label className="vk-field">
+  const field = (label, value, setter, max, step) => (
+    <label className={bad(value, max) ? "vk-f bad" : "vk-f"}>
+      <span className="vk-lab">{label}</span>
       <input
-        className={bad(value, 100) ? "vk-input bad" : "vk-input"}
+        className="vk-in"
         type="number"
         inputMode="decimal"
         min="0"
-        max="100"
-        placeholder=" "
+        max={max}
+        step={step}
+        placeholder="0"
         value={value}
         onChange={(e) => setter(e.target.value)}
-        aria-invalid={bad(value, 100)}
+        aria-invalid={bad(value, max)}
       />
-      <span className="vk-float">{label}</span>
-      {bad(value, 100) && <span className="vk-err">0 to 100 only</span>}
+      {bad(value, max) && <span className="vk-err">Enter 0 to {max}</span>}
     </label>
   );
 
   return (
-    <div className="vk-wrap vk-grid">
-      <form className="vk-card" onSubmit={onSubmit} noValidate>
-        <h2>Enter your marks</h2>
-        <p className="sub">Use marks from your PUC marks card and your KCET result.</p>
+    <main className="vk-main">
+      <div className="vk-wrap vk-cols">
+        <form className="vk-left" onSubmit={onSubmit} noValidate>
+          <h2>Your marks</h2>
+          <p className="vk-sub">Use the marks from your PUC marks card and your KCET result.</p>
 
-        <span className="vk-label">PUC marks (PCM)</span>
-        <div className="vk-seg" style={{ "--i": mode === "subject" ? 0 : 1 }} role="tablist">
-          <span className="vk-seg-ind" aria-hidden="true" />
-          <button type="button" role="tab" aria-selected={mode === "subject"} className={mode === "subject" ? "on" : ""} onClick={() => setMode("subject")}>
-            Subject-wise
+          <div className="vk-tabs" style={{ "--i": mode === "subject" ? 0 : 1 }} role="tablist" aria-label="PUC marks format">
+            <span className="ind" aria-hidden="true" />
+            <button type="button" role="tab" aria-selected={mode === "subject"} className={mode === "subject" ? "on" : ""} onClick={() => setMode("subject")}>
+              Subject-wise
+            </button>
+            <button type="button" role="tab" aria-selected={mode === "total"} className={mode === "total" ? "on" : ""} onClick={() => setMode("total")}>
+              Total marks
+            </button>
+          </div>
+
+          {mode === "subject" ? (
+            <div className="vk-row">
+              {field("Physics", phy, setPhy, 100)}
+              {field("Chemistry", chem, setChem, 100)}
+              {field("Maths", maths, setMaths, 100)}
+            </div>
+          ) : (
+            field("PCM total out of 300", total, setTotal, 300)
+          )}
+          {mode === "subject" && pcmValid && (
+            <p className="vk-hint">
+              PCM total <b>{pcm}</b> out of 300
+            </p>
+          )}
+
+          <div className="vk-gap" />
+          {field("KCET marks out of 180", kcet, setKcet, 180, "0.25")}
+
+          <button type="submit" className="vk-go" disabled={!valid || busy}>
+            <span>{busy ? "Checking rank lists" : "Predict my rank"}</span>
           </button>
-          <button type="button" role="tab" aria-selected={mode === "total"} className={mode === "total" ? "on" : ""} onClick={() => setMode("total")}>
-            Total marks
+          <button type="button" className="vk-clear" onClick={reset}>
+            Clear all marks
           </button>
+        </form>
+
+        <div className="vk-right" ref={resultRef} style={{ scrollMarginTop: 24 }}>
+          <div className="vk-stick" aria-live="polite">
+            <p className="vk-k">Combined score</p>
+            <p className={valid ? "vk-live" : "vk-live idle"}>
+              {liveScore.toFixed(2)}
+              <small>%</small>
+            </p>
+            <div className="vk-track" aria-hidden="true">
+              <i style={{ width: valid ? `${Math.max(2, Math.min(100, score))}%` : "0%" }} />
+            </div>
+
+            {out ? (
+              <RankResult key={shown} result={out} />
+            ) : (
+              <p className="vk-wait">Fill in your marks and your estimated rank range will appear here.</p>
+            )}
+          </div>
         </div>
-
-        {mode === "subject" ? (
-          <div className="vk-three">
-            {subjectField("Physics / 100", phy, setPhy)}
-            {subjectField("Chemistry / 100", chem, setChem)}
-            {subjectField("Maths / 100", maths, setMaths)}
-          </div>
-        ) : (
-          <label className="vk-field">
-            <input
-              className={bad(total, 300) ? "vk-input bad" : "vk-input"}
-              type="number"
-              inputMode="decimal"
-              min="0"
-              max="300"
-              placeholder=" "
-              value={total}
-              onChange={(e) => setTotal(e.target.value)}
-              aria-invalid={bad(total, 300)}
-            />
-            <span className="vk-float">PCM total / 300</span>
-            {bad(total, 300) && <span className="vk-err">0 to 300 only</span>}
-          </label>
-        )}
-        {mode === "subject" && pcmValid && (
-          <p className="vk-hint">
-            PCM total: <b>{pcm}</b> / 300
-          </p>
-        )}
-
-        <span className="vk-label vk-sec">KCET marks</span>
-        <label className="vk-field">
-          <input
-            className={bad(kcet, 180) ? "vk-input bad" : "vk-input"}
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="180"
-            step="0.25"
-            placeholder=" "
-            value={kcet}
-            onChange={(e) => setKcet(e.target.value)}
-            aria-invalid={bad(kcet, 180)}
-          />
-          <span className="vk-float">KCET marks / 180</span>
-          {bad(kcet, 180) && <span className="vk-err">0 to 180 only</span>}
-        </label>
-
-        {valid && (
-          <div className="vk-preview" aria-live="polite">
-            <span>Combined score</span>
-            <b>{score.toFixed(2)}%</b>
-          </div>
-        )}
-
-        <div className="vk-actions">
-          <button type="submit" className="vk-btn" disabled={!valid || busy}>
-            <span>{busy ? "Checking rank data" : "Predict my rank"}</span>
-            {!busy && <FaArrowRight aria-hidden="true" />}
-          </button>
-          <button type="button" className="vk-btn vk-btn-ghost" onClick={reset} aria-label="Clear all marks">
-            <FaRedoAlt aria-hidden="true" />
-          </button>
-        </div>
-      </form>
-
-      <div className="vk-card vk-sticky" ref={resultRef} aria-live="polite" style={{ scrollMarginTop: 80 }}>
-        {out ? (
-          <RankResult key={shown} result={out} />
-        ) : (
-          <div className="vk-empty">
-            <b>Your rank will show here</b>
-            <p>Fill in your PCM and KCET marks, then tap Predict my rank.</p>
-          </div>
-        )}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -712,10 +691,7 @@ export default function Vknow() {
   } else {
     body = (
       <>
-        <Header user={user} onSignOut={handleSignOut} />
-        <div className="vk-wrap">
-          <Welcome user={user} />
-        </div>
+        <Hero user={user} onSignOut={handleSignOut} />
         <RankPredictor />
       </>
     );
