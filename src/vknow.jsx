@@ -173,7 +173,7 @@ const CSS = `
 @import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap");
 
 .vk{
-  --cobalt:#1e35e6;--ink:#0c1126;--muted:#667089;--line:#e3e6f0;--sun:#ffd43b;--paper:#ffffff;--bad:#d23a2e;
+  --cobalt:#0a0a0a;--ink:#0a0a0a;--muted:#6b6b6b;--line:#e6e6e6;--sun:#0a0a0a;--paper:#ffffff;--bad:#0a0a0a;
   --display:"Bricolage Grotesque","Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --ease:cubic-bezier(.16,1,.3,1);
@@ -190,8 +190,8 @@ const CSS = `
 
 /* soft drifting colour behind white page */
 .vk-orb{position:absolute;z-index:-1;border-radius:50%;filter:blur(80px);pointer-events:none;will-change:transform}
-.vk-orb.a{width:52vmax;height:52vmax;left:-22vmax;top:-26vmax;background:radial-gradient(circle,rgba(30,53,230,.16) 0%,rgba(30,53,230,0) 70%);animation:vkDriftA 20s ease-in-out infinite alternate}
-.vk-orb.b{width:44vmax;height:44vmax;right:-18vmax;top:10vmax;background:radial-gradient(circle,rgba(255,212,59,.34) 0%,rgba(255,212,59,0) 70%);animation:vkDriftB 24s ease-in-out infinite alternate}
+.vk-orb.a{width:52vmax;height:52vmax;left:-22vmax;top:-26vmax;background:radial-gradient(circle,rgba(0,0,0,.07) 0%,rgba(30,53,230,0) 70%);animation:vkDriftA 20s ease-in-out infinite alternate}
+.vk-orb.b{width:44vmax;height:44vmax;right:-18vmax;top:10vmax;background:radial-gradient(circle,rgba(0,0,0,.05) 0%,rgba(255,212,59,0) 70%);animation:vkDriftB 24s ease-in-out infinite alternate}
 @keyframes vkDriftA{to{transform:translate(16vmax,8vmax) scale(1.15)}}
 @keyframes vkDriftB{to{transform:translate(-12vmax,12vmax) scale(1.1)}}
 
@@ -205,8 +205,8 @@ const CSS = `
 @keyframes vkFade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
 /* highlighter swipe behind a word */
-.vk-mark{font-style:normal;background:linear-gradient(var(--sun),var(--sun)) 0 90%/0% 36% no-repeat;animation:vkMark .9s var(--ease) forwards;animation-delay:var(--d,700ms)}
-@keyframes vkMark{to{background-size:100% 36%}}
+.vk-mark{font-style:normal;background:linear-gradient(var(--ink),var(--ink)) 0 96%/0% .07em no-repeat;animation:vkMark .9s var(--ease) forwards;animation-delay:var(--d,700ms)}
+@keyframes vkMark{to{background-size:100% .07em}}
 
 /* loading */
 .vk-splash{flex:1;display:grid;place-items:center}
@@ -214,11 +214,12 @@ const CSS = `
 @keyframes vkSpin{to{transform:rotate(360deg)}}
 
 /* buttons */
-.vk-google,.vk-go{position:relative;overflow:hidden;border:0;border-radius:99px;background:var(--cobalt);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),opacity .3s}
-.vk-google::before,.vk-go::before{content:"";position:absolute;inset:0;background:var(--ink);transform:translateY(101%);transition:transform .5s var(--ease)}
-.vk-google span,.vk-go span{position:relative}
+.vk-google,.vk-go{position:relative;overflow:hidden;border:1.5px solid var(--ink);border-radius:99px;background:var(--ink);color:#fff;font-size:17px;font-weight:700;cursor:pointer;transition:transform .35s var(--ease),box-shadow .35s var(--ease),opacity .3s}
+.vk-google::before,.vk-go::before{content:"";position:absolute;inset:0;background:#fff;transform:translateY(101%);transition:transform .5s var(--ease)}
+.vk-google span,.vk-go span{position:relative;transition:color .4s var(--ease)}
+.vk-google:hover:not(:disabled) span,.vk-go:hover:not(:disabled) span{color:var(--ink)}
 .vk-google:hover:not(:disabled)::before,.vk-go:hover:not(:disabled)::before{transform:none}
-.vk-google:hover:not(:disabled),.vk-go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 20px 36px -16px rgba(30,53,230,.7)}
+.vk-google:hover:not(:disabled),.vk-go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 20px 36px -16px rgba(0,0,0,.4)}
 .vk-google:active:not(:disabled),.vk-go:active:not(:disabled){transform:scale(.985)}
 .vk-google:disabled{opacity:.7;cursor:wait}
 .vk-google{width:min(100%,340px);height:60px}
@@ -232,8 +233,8 @@ const CSS = `
 .vk-lead{margin:clamp(20px,3.5vw,30px) auto 0;max-width:46ch;font-size:clamp(16px,2.4vw,19px);line-height:1.65;color:var(--muted)}
 .vk-cta{margin-top:clamp(26px,4vw,38px);display:flex;flex-direction:column;align-items:center;gap:14px}
 .vk-small{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted);max-width:40ch}
-.vk-msg{margin:0;max-width:44ch;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.5;background:#f1f3fb;color:var(--ink)}
-.vk-msg.err{background:#fdeeed;color:var(--bad);font-weight:600}
+.vk-msg{margin:0;max-width:44ch;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.5;background:#f4f4f4;color:var(--ink)}
+.vk-msg.err{background:#f4f4f4;color:var(--ink);font-weight:600;border-left:3px solid var(--ink)}
 .vk-perks{list-style:none;margin:clamp(28px,5vw,40px) 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;font-size:14px;font-weight:600;color:var(--ink)}
 .vk-perks li{position:relative;padding-left:16px}
 .vk-perks li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--cobalt)}
@@ -247,8 +248,8 @@ const CSS = `
 /* live example (login) */
 .vk-demo{max-width:460px;width:100%;margin:0 auto}
 .vk-demo-tag{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--muted);text-align:left}
-.vk-dot{width:9px;height:9px;border-radius:50%;background:#19b36b;position:relative}
-.vk-dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid #19b36b;opacity:0;animation:vkPulse 1.8s ease-out infinite}
+.vk-dot{width:9px;height:9px;border-radius:50%;background:var(--ink);position:relative}
+.vk-dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--ink);opacity:0;animation:vkPulse 1.8s ease-out infinite}
 @keyframes vkPulse{0%{transform:scale(.5);opacity:.8}100%{transform:scale(1.5);opacity:0}}
 .vk-demo-body{margin-top:14px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:left}
 .vk-demo-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
@@ -262,7 +263,7 @@ const CSS = `
 .vk-demo-rank strong{display:block;margin-top:4px;font-family:var(--display);font-weight:800;letter-spacing:-.045em;line-height:1.05;font-size:clamp(34px,8vw,48px);color:var(--cobalt);font-variant-numeric:tabular-nums}
 .vk-demo-rank em{font-style:normal;font-weight:500;font-size:.4em;letter-spacing:0;color:var(--muted);margin:0 .3em}
 .vk-tick{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}
-.vk-tick i{display:block;height:100%;width:100%;background:var(--sun);transform-origin:left;animation:vkTick 3.8s linear infinite}
+.vk-tick i{display:block;height:100%;width:100%;background:var(--ink);transform-origin:left;animation:vkTick 3.8s linear infinite}
 @keyframes vkTick{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .vk-demo-note{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:left}
 
@@ -308,7 +309,7 @@ const CSS = `
 .vk-lab{display:block;font-size:13.5px;font-weight:600;color:var(--muted);margin-bottom:2px;transition:color .3s}
 .vk-f:focus-within .vk-lab{color:var(--cobalt)}
 .vk-in{display:block;width:100%;background:transparent;border:0;border-bottom:1.5px solid var(--line);border-radius:0;padding:6px 0 10px;font-family:var(--display);font-weight:700;letter-spacing:-.02em;font-size:clamp(28px,5vw,38px);line-height:1.15;-moz-appearance:textfield;appearance:textfield}
-.vk-in::placeholder{color:#c6cbdc}
+.vk-in::placeholder{color:#c9c9c9}
 .vk-in::-webkit-outer-spin-button,.vk-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .vk-in:focus{outline:none}
 .vk-f::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2.5px;background:var(--cobalt);transform:scaleX(0);transform-origin:left;transition:transform .55s var(--ease)}
@@ -324,7 +325,7 @@ const CSS = `
 .vk-k{margin:0;font-size:13.5px;font-weight:600;color:var(--muted)}
 .vk-live{margin:4px 0 0;font-family:var(--display);font-weight:800;letter-spacing:-.05em;line-height:1;font-size:clamp(64px,13vw,120px);font-variant-numeric:tabular-nums;color:var(--ink);transition:color .5s var(--ease)}
 .vk-live small{font-size:.38em;letter-spacing:-.02em;margin-left:4px;color:var(--muted)}
-.vk-live.idle{color:#cdd2e3}
+.vk-live.idle{color:#d0d0d0}
 .vk-track{height:3px;margin-top:20px;background:var(--line);border-radius:3px;overflow:hidden}
 .vk-track i{display:block;height:100%;background:var(--cobalt);border-radius:3px;transition:width .9s var(--ease)}
 
@@ -342,14 +343,18 @@ const CSS = `
 .vk-facts b{color:var(--ink)}
 .vk-disc{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .vk-wait{margin-top:clamp(36px,6vw,56px);max-width:36ch;font-size:15.5px;line-height:1.65;color:var(--muted)}
-.vk-bad{margin:0;padding:14px 16px;border-radius:14px;background:#fdeeed;color:var(--bad);font-weight:600;font-size:14.5px;line-height:1.5}
+.vk-bad{margin:0;padding:14px 16px;border-radius:14px;background:#f4f4f4;border-left:3px solid var(--ink);color:var(--ink);font-weight:600;font-size:14.5px;line-height:1.5}
 .vk-pop{animation:vkPop .7s var(--ease) both}
+.vk-page{display:flex;flex-direction:column;flex:1;animation:vkFade .8s var(--ease) both}
+.vk-share{margin-top:22px;display:inline-block;background:none;border:1.5px solid var(--ink);border-radius:99px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer;transition:background .35s var(--ease),color .35s var(--ease),transform .35s var(--ease)}
+.vk-share:hover{background:var(--ink);color:#fff;transform:translateY(-2px)}
+.vk-share:active{transform:scale(.97)}
 @keyframes vkPop{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
 @media(prefers-reduced-motion:reduce){
   .vk *,.vk *::before,.vk *::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .vk-line>span,.vk-fade,.vk-yr,.vk-rev{transform:none;opacity:1}
-  .vk-mark{background-size:100% 36%}
+  .vk-mark{background-size:100% .07em}
 }
 `;
 
@@ -568,6 +573,7 @@ function RankResult({ result }) {
   const est = useMemo(() => combine(result.years), [result.years]);
   const low = useCountUp(est ? est.low : 0, 1300);
   const high = useCountUp(est ? est.high : 0, 1300);
+  const [copied, setCopied] = useState(false);
 
   if (!est) {
     return (
@@ -578,6 +584,26 @@ function RankResult({ result }) {
   }
 
   const single = est.low === est.high && !est.open;
+
+  const shareText = est.open
+    ? `My estimated KCET rank is around ${formatNumber(est.low)} or beyond (combined score ${result.score.toFixed(2)}%). Checked with VKnow Mentorsis.`
+    : single
+      ? `My estimated KCET rank is ${formatNumber(est.low)} (combined score ${result.score.toFixed(2)}%). Checked with VKnow Mentorsis.`
+      : `My estimated KCET rank is between ${formatNumber(est.low)} and ${formatNumber(est.high)} (combined score ${result.score.toFixed(2)}%). Checked with VKnow Mentorsis.`;
+
+  const onShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ text: shareText });
+        return;
+      }
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (e) {
+      /* cancelled or blocked */
+    }
+  };
 
   return (
     <div className="vk-rank vk-pop">
@@ -635,6 +661,9 @@ function RankResult({ result }) {
         PCM <b>{result.pcm}</b> / 300 &nbsp;&nbsp; KCET <b>{result.kcet}</b> / 180
       </p>
       <p className="vk-disc">An estimate for planning, not an official rank.</p>
+      <button type="button" className="vk-share" onClick={onShare}>
+        {copied ? "Copied to clipboard" : "Share my result"}
+      </button>
     </div>
   );
 }
@@ -843,16 +872,20 @@ export default function Vknow() {
       </div>
     );
   } else if (!user) {
-    body = <Login onSignIn={handleSignIn} busy={busy} error={error} />;
+    body = (
+      <div className="vk-page" key="login">
+        <Login onSignIn={handleSignIn} busy={busy} error={error} />
+      </div>
+    );
   } else {
     body = (
-      <>
+      <div className="vk-page" key="app">
         <div className="vk-grow">
           <Hero user={user} onSignOut={handleSignOut} />
           <RankPredictor />
         </div>
         <Footer />
-      </>
+      </div>
     );
   }
 
