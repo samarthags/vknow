@@ -13,7 +13,7 @@ import {
   FaArrowRight,
   FaHome,
 } from "react-icons/fa";
-import { supabase, isConfigured, watchAuth, signInWithGoogle, signOutUser } from "./supabase";
+import { supabase, isConfigured, configFailed, watchAuth, signInWithGoogle, signOutUser } from "./supabase";
 
 const RANK_CURVE = [
   [200, 1],
@@ -105,7 +105,9 @@ function Login({ onSignIn, busy, error }) {
         </button>
         {!isConfigured && (
           <p className="notice notice-dark" role="status">
-            Supabase is not connected. Add the environment keys to enable sign in.
+            {configFailed
+              ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
+              : "Supabase is not connected. Add the environment keys to enable sign in."}
           </p>
         )}
         {error && (
@@ -575,7 +577,11 @@ export default function Vknow() {
       setUser(u);
       setReady(true);
     });
-    return stop;
+    const fallback = setTimeout(() => setReady(true), 4000);
+    return () => {
+      clearTimeout(fallback);
+      stop();
+    };
   }, []);
 
   useEffect(() => {
