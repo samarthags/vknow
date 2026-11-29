@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { FaHome, FaSignOutAlt } from "react-icons/fa";
 import { LIVE_TOOLS } from "../tools";
 
-const NAV = [{ id: "home", nav: "Home", icon: FaHome }, ...LIVE_TOOLS];
+const NAV = [{ id: "home", nav: "Home" }, ...LIVE_TOOLS];
 
 function profileOf(user) {
   const meta = (user && user.user_metadata) || {};
@@ -52,8 +51,8 @@ export default function Header({ user, view, setView, onSignOut }) {
             ) : (
               <span className="avatar avatar-fallback">{profile.name.charAt(0).toUpperCase()}</span>
             )}
-            <button type="button" className="round-btn" onClick={onSignOut} aria-label="Sign out" title="Sign out">
-              <FaSignOutAlt />
+            <button type="button" className="text-btn" onClick={onSignOut}>
+              Sign out
             </button>
           </div>
         </div>
@@ -61,21 +60,17 @@ export default function Header({ user, view, setView, onSignOut }) {
 
       <nav className="tabbar" aria-label="Mobile" style={navStyle}>
         <span className="tab-ind" aria-hidden="true" />
-        {NAV.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={view === item.id ? "tab active" : "tab"}
-              aria-current={view === item.id ? "page" : undefined}
-              onClick={() => setView(item.id)}
-            >
-              <Icon aria-hidden="true" />
-              <span>{item.nav}</span>
-            </button>
-          );
-        })}
+        {NAV.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={view === item.id ? "tab active" : "tab"}
+            aria-current={view === item.id ? "page" : undefined}
+            onClick={() => setView(item.id)}
+          >
+            {item.nav}
+          </button>
+        ))}
       </nav>
     </>
   );
