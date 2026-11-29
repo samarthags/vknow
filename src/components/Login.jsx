@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import "../welcome.css";
 import { isConfigured, configFailed } from "../supabase";
 
@@ -139,23 +139,47 @@ function GoogleButton({ onSignIn, busy, tone = "ink" }) {
   );
 }
 
-/* vknow <-> ವಿನೋ, swapping in place */
+/* vknow <-> ವಿನೋ: one element at a time, so the two can never overlap */
 function Wordmark() {
   const [kn, setKn] = useState(false);
   useEffect(() => {
     if (reduced()) return undefined;
-    const t = window.setInterval(() => setKn((v) => !v), 2800);
+    const t = window.setInterval(() => setKn((v) => !v), 3000);
     return () => window.clearInterval(t);
   }, []);
   return (
     <h1 className="vk-word" aria-label="vknow">
-      <span className={kn ? "" : "on"} aria-hidden="true">
-        vknow
-      </span>
-      <span className={`vk-word-kn${kn ? " on" : ""}`} lang="kn" aria-hidden="true">
-        ವಿನೋ
+      <span key={kn ? "kn" : "en"} className={`vk-word-in${kn ? " vk-word-kn" : ""}`} lang={kn ? "kn" : "en"} aria-hidden="true">
+        {kn ? "ವಿನೋ" : "vknow"}
       </span>
     </h1>
+  );
+}
+
+/* numbers count up once */
+function CountUp({ to, suffix = "", duration = 1600 }) {
+  const [v, setV] = useState(reduced() ? to : 0);
+  useEffect(() => {
+    if (reduced()) return undefined;
+    let raf = 0;
+    let start = 0;
+    const tick = (now) => {
+      if (!start) start = now;
+      const p = Math.min(1, (now - start) / duration);
+      setV(Math.round(to * (1 - Math.pow(1 - p, 4))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    const t = window.setTimeout(() => (raf = requestAnimationFrame(tick)), 500);
+    return () => {
+      window.clearTimeout(t);
+      cancelAnimationFrame(raf);
+    };
+  }, [to, duration]);
+  return (
+    <>
+      {v.toLocaleString("en-IN")}
+      {suffix}
+    </>
   );
 }
 
@@ -171,7 +195,11 @@ function Faq() {
               <span>{q}</span>
               <i className={`fa-solid ${isOpen ? "fa-minus" : "fa-plus"}`} aria-hidden="true" />
             </button>
-            {isOpen && <p className="vk-faq-a">{a}</p>}
+            <div className={`vk-faq-a${isOpen ? " open" : ""}`}>
+              <div>
+                <p>{a}</p>
+              </div>
+            </div>
           </div>
         );
       })}
@@ -282,6 +310,29 @@ export default function Login({ onSignIn, busy, error }) {
     };
   }, [menu]);
 
+  /* scroll reveal: elements fade up as they enter the screen */
+  useLayoutEffect(() => {
+    if (reduced() || !("IntersectionObserver" in window)) return undefined;
+    const sel =
+      ".vk-sec .vk-eyebrow, .vk-sec .vk-h2, .vk-sec .vk-lead, .vk-prose > *, .vk-tool, .vk-why > div, .vk-row, .vk-total, .vk-journey li, .vk-people > div, .vk-faq-item, .vk-letter p, .vk-final > :not(.vk-btn), .vk-noads h2, .vk-noads p, .vk-note, .vk-foot-grid > *";
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+    );
+    document.querySelectorAll(sel).forEach((el) => {
+      el.classList.add("vk-rv");
+      el.style.transitionDelay = `${Math.min([...el.parentNode.children].indexOf(el), 4) * 80}ms`;
+      io.observe(el);
+    });
+    return () => io.disconnect();
+  }, []);
+
   const go = (id) => {
     setMenu(false);
     window.setTimeout(() => goTo(id), menu ? 250 : 0);
@@ -341,11 +392,15 @@ export default function Login({ onSignIn, busy, error }) {
 
           <ul className="vk-stats">
             <li>
-              <b>1,35,000+</b>
+              <b>
+                <CountUp to={135000} suffix="+" duration={2000} />
+              </b>
               <span>student records</span>
             </li>
             <li>
-              <b>100+</b>
+              <b>
+                <CountUp to={100} suffix="+" />
+              </b>
               <span>samples checked</span>
             </li>
             <li>
@@ -354,6 +409,9 @@ export default function Login({ onSignIn, busy, error }) {
             </li>
           </ul>
         </div>
+        <button type="button" className="vk-scroll" aria-label="Scroll down" onClick={() => goTo("about")}>
+          <i className="fa-solid fa-arrow-down" aria-hidden="true" />
+        </button>
       </header>
 
       {/* ---------- ABOUT ---------- */}
