@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import "../welcome.css";
 import { isConfigured, configFailed } from "../supabase";
 
+/* ============ settings ============ */
+const INTRO_ONCE = true; // true = intro plays once per browser tab session. false = every load.
+
 /* ============ helpers ============ */
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -9,6 +12,16 @@ const reduced = () =>
   typeof window !== "undefined" &&
   window.matchMedia &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const shouldIntro = () => {
+  if (typeof window === "undefined" || reduced()) return false;
+  if (!INTRO_ONCE) return true;
+  try {
+    return !window.sessionStorage.getItem("wl-intro");
+  } catch (e) {
+    return true;
+  }
+};
 
 function useInView(threshold = 0.2, once = true) {
   const ref = useRef(null);
@@ -130,6 +143,24 @@ function Reveal({ as: Tag = "div", className = "", delay = 0, children, ...rest 
   );
 }
 
+/* headings that slide up word by word when scrolled into view */
+function Split({ as: Tag = "h2", text, className = "", delay = 0 }) {
+  const [ref, inView] = useInView(0.3);
+  return (
+    <Tag ref={ref} className={`wl-words${inView ? " in" : ""} ${className}`} aria-label={text}>
+      <span aria-hidden="true">
+        {text.split(" ").map((w, i) => (
+          <span key={i}>
+            <span className="wl-sw">
+              <span style={{ "--i": i, "--dl": `${delay}ms` }}>{w}</span>
+            </span>{" "}
+          </span>
+        ))}
+      </span>
+    </Tag>
+  );
+}
+
 function CountUp({ to, prefix = "", suffix = "", duration = 1600 }) {
   const [ref, inView] = useInView(0.5);
   const [val, setVal] = useState(0);
@@ -198,16 +229,77 @@ function Magnetic({ children, className = "", ...rest }) {
   );
 }
 
-const glow = (e) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-  e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-};
-
 const goTo = (id) => {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
 };
+
+/* ============ intro curtain ============ */
+const GREETINGS = ["ನಮಸ್ಕಾರ", "ಸ್ವಾಗತ", "Let's begin"];
+
+function Intro({ onDone }) {
+  const [count, setCount] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    let raf = 0;
+    let start = 0;
+    let timer = 0;
+    const dur = 2400;
+    const tick = (now) => {
+      if (!start) start = now;
+      const p = Math.min(1, (now - start) / dur);
+      setCount(Math.round((1 - Math.pow(1 - p, 2.2)) * 100));
+      if (p < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        timer = window.setTimeout(() => {
+          setLeaving(true);
+          timer = window.setTimeout(() => doneRef.current(), 1000);
+        }, 250);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const gi = count < 34 ? 0 : count < 67 ? 1 : 2;
+
+  return (
+    <div className={`wl-intro${leaving ? " leaving" : ""}`} role="status" aria-label="Loading">
+      <div className="wl-intro-top">
+        <span>VKnow Mentors</span>
+        <span>ಬೆಂಗಳೂರು · Bengaluru</span>
+      </div>
+
+      <div className="wl-intro-mark" aria-hidden="true">
+        {"vknow".split("").map((ch, i) => (
+          <span className="wl-intro-l" key={i}>
+            <span style={{ "--i": i }}>{ch}</span>
+          </span>
+        ))}
+        <i className="wl-intro-dot" />
+      </div>
+
+      <div className="wl-intro-bot">
+        <span className="wl-intro-greet" key={gi}>
+          {GREETINGS[gi]}
+        </span>
+        <span className="wl-intro-count">
+          {count}
+          <small>%</small>
+        </span>
+      </div>
+
+      <span className="wl-intro-line" style={{ transform: `scaleX(${count / 100})` }} />
+    </div>
+  );
+}
 
 /* ============ cursor ring (desktop only) ============ */
 function Cursor() {
@@ -261,7 +353,6 @@ function Cursor() {
 }
 
 /* ============ content ============ */
-// scattered start positions (x%, y%, rotation, parallax depth)
 const CHIPS = [
   { t: "Marks", sx: 6, sy: 24, sr: -12, d: 1.1 },
   { t: "Rank", sx: 62, sy: 12, sr: 9, d: 0.6 },
@@ -273,6 +364,12 @@ const CHIPS = [
   { t: "Branches", sx: 80, sy: 78, sr: -9, d: 0.7 },
   { t: "Colleges", sx: 2, sy: 84, sr: 11, d: 1.2 },
 ];
+
+const MARQUEE = ["Rank prediction", "Marks prediction", "Option entry", "Scholarships", "Real student data", "No ads"];
+
+const MANIFESTO =
+  "We know the uncertainty that comes with KCET. The marks, the ranks, the cutoffs, the counselling rounds and the endless questions about which college to choose. We've been through this journey too.";
+const MAN_WORDS = MANIFESTO.split(" ");
 
 const LEDGER = [
   { year: "2026", n: 75000, pct: 100, hot: true },
@@ -334,6 +431,22 @@ const FAQ = [
   ],
 ];
 
+const CITIES = [
+  ["ಬೆಂಗಳೂರು", "Bengaluru"],
+  ["ಮೈಸೂರು", "Mysuru"],
+  ["ಹುಬ್ಬಳ್ಳಿ", "Hubballi"],
+  ["ಮಂಗಳೂರು", "Mangaluru"],
+  ["ಬೆಳಗಾವಿ", "Belagavi"],
+  ["ಕಲಬುರಗಿ", "Kalaburagi"],
+  ["ಶಿವಮೊಗ್ಗ", "Shivamogga"],
+  ["ತುಮಕೂರು", "Tumakuru"],
+  ["ದಾವಣಗೆರೆ", "Davanagere"],
+  ["ಉಡುಪಿ", "Udupi"],
+  ["ಹಾಸನ", "Hassan"],
+  ["ಬಳ್ಳಾರಿ", "Ballari"],
+  ["ವಿಜಯಪುರ", "Vijayapura"],
+];
+
 const FOOT_COLS = [
   [
     "Explore",
@@ -368,6 +481,50 @@ function SignInButton({ onSignIn, busy, light = false }) {
         →
       </span>
     </Magnetic>
+  );
+}
+
+/* marquee that reacts to scroll speed + direction */
+function Marquee({ items }) {
+  const trackRef = useRef(null);
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || reduced()) return undefined;
+    let x = 0;
+    let dir = -1;
+    let vel = 0;
+    let lastY = window.scrollY;
+    let raf = 0;
+    const tick = () => {
+      const y = window.scrollY;
+      const dy = y - lastY;
+      lastY = y;
+      vel += (dy - vel) * 0.12;
+      if (Math.abs(dy) > 0.5) dir = dy > 0 ? -1 : 1;
+      x += dir * (0.7 + Math.min(Math.abs(vel), 50) * 0.35);
+      const half = el.scrollWidth / 2;
+      if (half > 0) {
+        if (x <= -half) x += half;
+        if (x > 0) x -= half;
+      }
+      const skew = clamp(-vel * 0.25, -8, 8);
+      el.style.transform = `translate3d(${x.toFixed(1)}px,0,0) skewX(${skew.toFixed(2)}deg)`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div className="wl-marq" aria-hidden="true">
+      <div className="wl-marq-track" ref={trackRef}>
+        {[...items, ...items].map((t, i) => (
+          <span className="wl-marq-item" key={i}>
+            {t}
+            <i />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -489,11 +646,34 @@ function PricingBuilder({ onSignIn, busy }) {
   );
 }
 
+/* giant footer word: rolls between English and Kannada */
+function GiantWord() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (reduced()) return undefined;
+    const t = window.setInterval(() => setI((v) => (v + 1) % 2), 3400);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <Reveal className="wl-giant" aria-hidden="true">
+      <div className="wl-giant-col" style={{ transform: `translateY(${-i * 50}%)` }}>
+        <span className="wl-giant-en">vknow</span>
+        <span className="wl-giant-kn">ವಿನೋ</span>
+      </div>
+    </Reveal>
+  );
+}
+
 /* ============ page ============ */
 export default function Login({ onSignIn, busy, error }) {
+  const [intro, setIntro] = useState(shouldIntro);
+
   const stageRef = useRef(null);
   const chipRefs = useRef([]);
   const pointer = useRef({ x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 });
+
+  const manRef = useRef(null);
+  const manWordRefs = useRef([]);
 
   const hsRef = useRef(null);
   const trackRef = useRef(null);
@@ -503,6 +683,28 @@ export default function Login({ onSignIn, busy, error }) {
   const barRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
   const [finalRef, finalVisible] = useInView(0.3, false);
+
+  const finishIntro = () => {
+    if (INTRO_ONCE) {
+      try {
+        window.sessionStorage.setItem("wl-intro", "1");
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    setIntro(false);
+  };
+
+  /* lock scroll while the intro plays */
+  useEffect(() => {
+    if (!intro) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.scrollTo(0, 0);
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [intro]);
 
   /* page progress bar + floating CTA */
   useEffect(() => {
@@ -563,6 +765,20 @@ export default function Login({ onSignIn, busy, error }) {
     { continuous: true }
   );
 
+  /* manifesto: words light up with scroll */
+  useStageProgress(
+    manRef,
+    (p) => {
+      const n = MAN_WORDS.length;
+      const lit = Math.round(clamp(p * 1.18, 0, 1) * n);
+      manWordRefs.current.forEach((el, i) => {
+        if (el) el.classList.toggle("lit", i < lit);
+      });
+      if (manRef.current) manRef.current.classList.toggle("done", p > 0.9);
+    },
+    { ease: 0.12 }
+  );
+
   /* features: pinned horizontal scroll */
   useStageProgress(
     hsRef,
@@ -580,10 +796,11 @@ export default function Login({ onSignIn, busy, error }) {
     { ease: 0.14 }
   );
 
-  const showFloat = scrolled && !finalVisible;
+  const showFloat = scrolled && !finalVisible && !intro;
 
   return (
-    <div className="wl">
+    <div className={`wl${intro ? " wl--intro" : ""}`}>
+      {intro && <Intro onDone={finishIntro} />}
       <Cursor />
       <div className="wl-progress" aria-hidden="true">
         <span ref={barRef} />
@@ -673,11 +890,40 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
       </section>
 
+      {/* ---------- MARQUEE ---------- */}
+      <Marquee items={MARQUEE} />
+
+      {/* ---------- MANIFESTO ---------- */}
+      <section className="wl-man" ref={manRef}>
+        <div className="wl-man-sticky container">
+          <p className="kicker">Why we built this</p>
+          <p className="wl-man-text" aria-label={MANIFESTO}>
+            <span aria-hidden="true">
+              {MAN_WORDS.map((w, i) => (
+                <span key={i}>
+                  <span
+                    className="wl-man-w"
+                    ref={(el) => {
+                      manWordRefs.current[i] = el;
+                    }}
+                  >
+                    {w}
+                  </span>{" "}
+                </span>
+              ))}
+            </span>
+          </p>
+          <p className="wl-man-kn" aria-hidden="true">
+            ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
+          </p>
+        </div>
+      </section>
+
       {/* ---------- DATA LEDGER ---------- */}
       <section id="data" className="wl-section container">
         <Reveal className="wl-head">
           <p className="kicker">Predictions backed by real student data</p>
-          <h2 className="wl-h2">135,000+ student records behind every estimate.</h2>
+          <Split text="135,000+ student records behind every estimate." className="wl-h2" />
         </Reveal>
 
         <div className="wl-ledger">
@@ -699,7 +945,7 @@ export default function Login({ onSignIn, busy, error }) {
           <div className="wl-hs-top container">
             <div className="wl-hs-title">
               <p className="kicker">What you get</p>
-              <h2 className="wl-h2 wl-h2-sm">Everything for your KCET journey.</h2>
+              <Split text="Everything for your KCET journey." className="wl-h2 wl-h2-sm" />
             </div>
             <span className="wl-hs-count" ref={hsCount}>
               01 / 0{FEATURES.length}
@@ -740,7 +986,7 @@ export default function Login({ onSignIn, busy, error }) {
         <div className="container wl-dark-in">
           <Reveal className="wl-dark-copy">
             <p className="kicker">Personal guidance</p>
-            <h2 className="wl-h2">Guidance from someone who has been through it.</h2>
+            <Split text="Guidance from someone who has been through it." className="wl-h2" />
             <p className="wl-dark-text">
               Beyond automated predictions, our human-assisted option entry is supported by Jayanth D.N., a KCET
               student who understands the admission process first-hand.
@@ -757,10 +1003,10 @@ export default function Login({ onSignIn, busy, error }) {
 
       {/* ---------- PRICING ---------- */}
       <section id="pricing" className="wl-section container">
-        <div className="wl-split">
-          <Reveal className="wl-head wl-split-head">
+        <div className="wl-cols">
+          <Reveal className="wl-head wl-cols-head">
             <p className="kicker">Simple pricing</p>
-            <h2 className="wl-h2">Build your plan. See exactly what you pay.</h2>
+            <Split text="Build your plan. See exactly what you pay." className="wl-h2" />
             <p className="wl-sub">
               We don't run ads. The charge only covers servers, cloud infrastructure, data and AI services.
             </p>
@@ -773,10 +1019,10 @@ export default function Login({ onSignIn, busy, error }) {
 
       {/* ---------- FAQ ---------- */}
       <section id="faq" className="wl-section container">
-        <div className="wl-split">
-          <Reveal className="wl-head wl-split-head">
+        <div className="wl-cols">
+          <Reveal className="wl-head wl-cols-head">
             <p className="kicker">Straight answers</p>
-            <h2 className="wl-h2">What we promise, and what we don't.</h2>
+            <Split text="What we promise, and what we don't." className="wl-h2" />
             <p className="wl-sub">
               We can't promise a perfect result. We can promise to make the process easier to understand.
             </p>
@@ -791,7 +1037,7 @@ export default function Login({ onSignIn, busy, error }) {
       <section id="team" className="wl-section container">
         <Reveal className="wl-head">
           <p className="kicker">Built by students, for students</p>
-          <h2 className="wl-h2">Two students. Six months. One goal.</h2>
+          <Split text="Two students. Six months. One goal." className="wl-h2" />
         </Reveal>
         <div className="wl-people">
           <Tilt className="wl-person">
@@ -811,9 +1057,7 @@ export default function Login({ onSignIn, busy, error }) {
 
       {/* ---------- FINAL CTA ---------- */}
       <section className="wl-final container" ref={finalRef}>
-        <Reveal as="h2" className="wl-final-title">
-          Ready to plan your college?
-        </Reveal>
+        <Split as="h2" text="Ready to plan your college?" className="wl-final-title" />
         <Reveal className="wl-cta wl-cta-center" delay={120}>
           <SignInButton onSignIn={onSignIn} busy={busy} />
         </Reveal>
@@ -831,15 +1075,38 @@ export default function Login({ onSignIn, busy, error }) {
 
       {/* ---------- FOOTER ---------- */}
       <footer className="wl-foot">
+        <div className="container wl-foot-hero">
+          <Reveal>
+            <p className="wl-foot-kn">ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.</p>
+            <p className="wl-foot-kn-en">A small help from us, for your future.</p>
+          </Reveal>
+          <Reveal delay={120} className="wl-foot-cta">
+            <SignInButton onSignIn={onSignIn} busy={busy} light />
+          </Reveal>
+        </div>
+
+        <div className="wl-cities" aria-hidden="true">
+          <div className="wl-cities-track">
+            {[...CITIES, ...CITIES].map(([kn, en], i) => (
+              <span className="wl-city" key={i}>
+                <b>{kn}</b>
+                <em>{en}</em>
+                <i />
+              </span>
+            ))}
+          </div>
+        </div>
+
         <div className="container wl-foot-main">
           <div className="wl-foot-brand">
             <span className="wordmark wordmark-lg">
               vknow<span className="wordmark-dot" />
             </span>
             <p className="wl-foot-tag">Turning KCET confusion into campus confidence.</p>
-            <div className="wl-foot-cta">
-              <SignInButton onSignIn={onSignIn} busy={busy} light />
-            </div>
+            <span className="wl-loc">
+              <i />
+              Bengaluru, Karnataka
+            </span>
           </div>
 
           {FOOT_COLS.map(([title, links]) => (
@@ -866,12 +1133,13 @@ export default function Login({ onSignIn, busy, error }) {
             © {new Date().getFullYear()} VKnow Mentors · Developed by <strong>G S Samartha</strong> and{" "}
             <strong>Jayanth D.N.</strong>
           </p>
-          <p>Heartfully developed in Bengaluru · ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.</p>
+          <p className="wl-made">
+            Made with <span className="wl-heart" aria-label="love">♥</span> in Bengaluru · ಬೆಂಗಳೂರಿನಲ್ಲಿ
+            ಪ್ರೀತಿಯಿಂದ ಅಭಿವೃದ್ಧಿಪಡಿಸಲಾಗಿದೆ
+          </p>
         </div>
 
-        <Reveal className="wl-giant" aria-hidden="true">
-          <span>vknow</span>
-        </Reveal>
+        <GiantWord />
       </footer>
     </div>
   );
