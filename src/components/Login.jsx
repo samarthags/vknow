@@ -1,5 +1,6 @@
 import { isConfigured, configFailed } from "../supabase";
 import { Magnetic, Reveal } from "../lib/motion";
+import "../welcome.css";
 
 const STATS = [
   ["75,000+", "student records from 2026"],
