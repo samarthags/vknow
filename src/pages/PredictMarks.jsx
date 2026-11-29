@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FaArrowRight, FaCalculator } from "react-icons/fa";
 import { formatNumber, KCET_MAX, kcetNeeded, MAX_RANK, PUC_MAX } from "../lib/rank";
 import { reducedMotion, useCountUp } from "../lib/motion";
-import { Empty, NumberField, PageHead } from "../components/ui";
+import { Empty, NumberField, PageHead, SubmitButton } from "../components/ui";
 
 function MarksResult({ result }) {
   const needed = useCountUp(Math.max(0, Math.min(KCET_MAX, result.needed)), 1300);
@@ -20,43 +19,50 @@ function MarksResult({ result }) {
 
   return (
     <div className="result">
-      <div className="result-body">
-        <p className="label">KCET marks needed</p>
-        <p className="big">
-          {out ? "180+" : Math.ceil(needed)}
-          <span className="unit"> / 180</span>
-        </p>
+      <p className="mono-label">KCET marks needed</p>
+      <p className="big">
+        {out ? "180+" : Math.ceil(needed)}
+        <span className="unit"> / 180</span>
+      </p>
 
-        <div className="meter" aria-hidden="true">
-          <span className="meter-fill" style={{ width: on ? pct(result.needed) : 0 }} />
-          {!out && <span className="meter-mark" style={{ left: on ? pct(result.safe) : 0 }} />}
+      <div className="stats">
+        <div className="stat">
+          <span className="mono-label">Safe target</span>
+          <span className="stat-val">{out ? "—" : result.safe > KCET_MAX ? "180" : Math.ceil(safe)}</span>
         </div>
-        <div className="meter-legend">
-          <span>
-            <i className="dot dot-dark" />
-            Needed
-          </span>
-          {!out && (
-            <span>
-              <i className="dot dot-accent" />
-              Safe target {result.safe > KCET_MAX ? "180" : Math.ceil(safe)}
-            </span>
-          )}
+        <div className="stat">
+          <span className="mono-label">Target rank</span>
+          <span className="stat-val">{formatNumber(result.rank)}</span>
         </div>
-
-        <div className="facts">
-          <span className="fact">Target rank {formatNumber(result.rank)}</span>
-          <span className="fact">PUC {result.puc} / 600</span>
-        </div>
-
-        <p className="muted">
-          {out
-            ? "This rank is out of reach with this PUC score. Try a higher target rank number."
-            : easy
-              ? "Your PUC marks alone already cover this rank. Every KCET mark is a bonus."
-              : "Safe target adds a buffer, since real cutoffs move a little every year."}
-        </p>
       </div>
+
+      <div className="meter" aria-hidden="true">
+        <span className="meter-fill" style={{ width: on ? pct(result.needed) : 0 }} />
+        {!out && <span className="meter-mark" style={{ left: on ? pct(result.safe) : 0 }} />}
+      </div>
+      <div className="meter-legend">
+        <span>
+          <i className="dot dot-dark" />
+          Needed
+        </span>
+        {!out && (
+          <span>
+            <i className="dot dot-accent" />
+            Safe target
+          </span>
+        )}
+      </div>
+
+      <div className="facts">
+        <span className="fact">PUC {result.puc} / 600</span>
+      </div>
+      <p className="muted">
+        {out
+          ? "This rank is out of reach with this PUC score. Try a higher rank number."
+          : easy
+            ? "Your PUC marks alone already cover this rank. Every KCET mark is a bonus."
+            : "The safe target adds a buffer, since real cutoffs shift a little every year."}
+      </p>
     </div>
   );
 }
@@ -96,13 +102,14 @@ export default function PredictMarks() {
   return (
     <div className="container page">
       <PageHead
+        index="02"
         eyebrow="Predict marks"
         title="How much do I need?"
         sub="Pick the rank you are aiming for and see the KCET marks it takes."
       />
 
       <div className="split">
-        <form className="card rise" style={{ "--d": "200ms" }} onSubmit={onSubmit} noValidate>
+        <form className="panel rise" style={{ "--d": "200ms" }} onSubmit={onSubmit} noValidate>
           <NumberField
             label="Target rank"
             min="1"
@@ -120,17 +127,14 @@ export default function PredictMarks() {
             onChange={setPuc}
             error={puc !== "" && !pucValid ? "Enter a value from 0 to 600" : ""}
           />
-          <button type="submit" className="btn btn-dark btn-block" disabled={!result}>
-            <span>Predict my marks</span>
-            <FaArrowRight className="nudge" aria-hidden="true" />
-          </button>
+          <SubmitButton disabled={!result}>Predict my marks</SubmitButton>
         </form>
 
-        <div ref={resultRef} className="card card-soft rise" style={{ "--d": "300ms" }} aria-live="polite">
+        <div ref={resultRef} className="panel panel-soft rise" style={{ "--d": "300ms" }} aria-live="polite">
           {shown > 0 && result ? (
             <MarksResult key={shown} result={result} />
           ) : (
-            <Empty icon={FaCalculator} title="Your target shows up here" sub="Enter a rank and your PUC marks." />
+            <Empty title="Your target shows up here" sub="Enter a rank and your PUC marks." />
           )}
         </div>
       </div>
