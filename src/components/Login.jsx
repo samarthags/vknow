@@ -359,7 +359,7 @@ function Cursor() {
   );
 }
 
-/* ============ content (from the VKnow story) ============ */
+/* ============ content ============ */
 const NAV = [
   ["About", "about"],
   ["Platform", "features"],
@@ -486,11 +486,38 @@ const FAQ = [
 ];
 
 /* ============ pieces ============ */
+function GoogleG() {
+  return (
+    <span className="vk-gbadge" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
+        <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
+        <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
+        <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" />
+      </svg>
+    </span>
+  );
+}
+
 function SignInButton({ onSignIn, busy, tone = "ink", big = false }) {
   return (
-    <Magnetic className={`vk-btn vk-btn--${tone}${big ? " vk-btn--big" : ""}`} onClick={onSignIn} disabled={busy}>
-      {busy && <span className="vk-spin" aria-hidden="true" />}
-      <span className="vk-btn-label">{busy ? "Redirecting to Google" : "Continue with Google"}</span>
+    <Magnetic
+      className={`vk-btn vk-btn--${tone}${big ? " vk-btn--big" : ""}`}
+      onClick={onSignIn}
+      disabled={busy}
+      aria-label="Continue with Google"
+    >
+      {busy ? (
+        <>
+          <span className="vk-spin" aria-hidden="true" />
+          <span className="vk-btn-label">Redirecting…</span>
+        </>
+      ) : (
+        <>
+          <span className="vk-btn-label">Continue with</span>
+          <GoogleG />
+        </>
+      )}
     </Magnetic>
   );
 }
@@ -622,9 +649,7 @@ export default function Login({ onSignIn, busy, error }) {
   const [intro, setIntro] = useState(true);
   const [menu, setMenu] = useState(false);
   const [navHidden, setNavHidden] = useState(false);
-  const [showFloat, setShowFloat] = useState(false);
   const [activeId, setActiveId] = useState("");
-  const [finalRef, finalVisible] = useInView(0.2, false);
 
   const heroRef = useRef(null);
   const barRef = useRef(null);
@@ -649,7 +674,7 @@ export default function Login({ onSignIn, busy, error }) {
     };
   }, [intro, menu]);
 
-  /* progress bar, nav hide on scroll down, floating CTA */
+  /* progress bar + nav hide on scroll down */
   useEffect(() => {
     let raf = 0;
     const update = () => {
@@ -661,7 +686,6 @@ export default function Login({ onSignIn, busy, error }) {
       if (y > 240 && y > lastY.current + 4) setNavHidden(true);
       else if (y < lastY.current - 4 || y <= 240) setNavHidden(false);
       lastY.current = y;
-      setShowFloat(y > window.innerHeight * 0.9);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -723,7 +747,6 @@ export default function Login({ onSignIn, busy, error }) {
     window.setTimeout(() => goTo(id), menu ? 320 : 0);
   };
 
-  const floatVisible = showFloat && !finalVisible && !menu && ready;
   let wi = 0;
 
   return (
@@ -790,12 +813,14 @@ export default function Login({ onSignIn, busy, error }) {
           className="vk-btn vk-btn--light vk-btn--big vk-btn--full"
           tabIndex={menu ? 0 : -1}
           disabled={busy}
+          aria-label="Continue with Google"
           onClick={() => {
             setMenu(false);
             onSignIn();
           }}
         >
-          <span className="vk-btn-label">Continue with Google</span>
+          <span className="vk-btn-label">Continue with</span>
+          <GoogleG />
         </button>
         <p className="vk-menu-kn" lang="kn">
           ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
@@ -821,9 +846,6 @@ export default function Login({ onSignIn, busy, error }) {
 
           <div className="vk-cta-row vk-fade" style={{ "--d": "120ms" }} data-play={ready}>
             <SignInButton onSignIn={onSignIn} busy={busy} big />
-            <button type="button" className="vk-btn vk-btn--line vk-btn--big" onClick={() => goTo("pricing")}>
-              <span className="vk-btn-label">See pricing</span>
-            </button>
           </div>
           <p className="vk-fine vk-fade" style={{ "--d": "200ms" }} data-play={ready}>
             Sign in with Google. No password needed.
@@ -853,7 +875,7 @@ export default function Login({ onSignIn, busy, error }) {
               <b>
                 <CountUp to={100} suffix="+" />
               </b>
-              <span>real samples cross-checked</span>
+              <span>samples checked</span>
             </li>
             <li>
               <b>₹99</b>
@@ -1081,53 +1103,43 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- TEAM ---------- */}
-     
-<section id="team" className="vk-sec vk-wrap">
-  <Reveal className="vk-team-head">
-    <p className="vk-label">Built by students, for students</p>
-    <Split
-      text="VKnow Mentors isn’t a large corporate project."
-      className="vk-h2"
-    />
-    <p className="vk-lead">
-      It’s a student-led initiative built by people who have
-      experienced the same KCET difficulties as the students
-      we want to help.
-    </p>
-  </Reveal>
+      <section id="team" className="vk-sec vk-wrap">
+        <Reveal className="vk-team-head">
+          <p className="vk-label">Built by students, for students</p>
+          <Split text="VKnow Mentors isn’t a large corporate project." className="vk-h2" />
+          <p className="vk-lead">
+            It’s a student-led initiative built by people who have experienced the same KCET difficulties as the students
+            we want to help.
+          </p>
+        </Reveal>
 
-  <div className="vk-people">
-    <Reveal className="vk-person" data-cursor>
-      <span className="vk-person-l" aria-hidden="true">
-        S
-      </span>
-      <h3>G S Samartha</h3>
-      <p className="vk-person-role">Full Stack Developer</p>
-      <p>Computer Science student, Bengaluru.</p>
-    </Reveal>
+        <div className="vk-people">
+          <Reveal className="vk-person" data-cursor>
+            <span className="vk-person-l" aria-hidden="true">
+              S
+            </span>
+            <h3>G S Samartha</h3>
+            <p className="vk-person-role">Full Stack Developer</p>
+            <p>Computer Science student, Bengaluru.</p>
+          </Reveal>
 
-    <Reveal className="vk-person" delay={140} data-cursor>
-      <span className="vk-person-l" aria-hidden="true">
-        J
-      </span>
-      <h3>Jayanth D.N.</h3>
-      <p className="vk-person-role">Developer & KCET Mentor</p>
-      <p>
-        Computer Science student, Bengaluru. Secured
-        approximately 6,000 rank in KCET.
-      </p>
-    </Reveal>
-  </div>
+          <Reveal className="vk-person" delay={140} data-cursor>
+            <span className="vk-person-l" aria-hidden="true">
+              J
+            </span>
+            <h3>Jayanth D.N.</h3>
+            <p className="vk-person-role">Developer &amp; KCET Mentor</p>
+            <p>Computer Science student, Bengaluru. Secured approximately 6,000 rank in KCET.</p>
+          </Reveal>
+        </div>
 
-  <Reveal>
-    <p className="vk-team-note">
-      VKnow Mentors is built by G S Samartha, handling full-stack
-      development, and Jayanth D.N., contributing to development
-      and sharing his KCET experience through student mentorship.
-    </p>
-  </Reveal>
-</section>
-
+        <Reveal>
+          <p className="vk-team-note">
+            VKnow Mentors is built by G S Samartha, handling full-stack development, and Jayanth D.N., contributing to
+            development and sharing his KCET experience through student mentorship.
+          </p>
+        </Reveal>
+      </section>
 
       {/* ---------- FAQ ---------- */}
       <section id="faq" className="vk-sec vk-sec--alt">
@@ -1146,7 +1158,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- FINAL CTA ---------- */}
-      <section className="vk-final-sec" ref={finalRef}>
+      <section className="vk-final-sec">
         <div className="vk-wrap">
           <div className="vk-final">
             <Split text="Ready to plan your college?" className="vk-final-title" />
@@ -1159,19 +1171,6 @@ export default function Login({ onSignIn, busy, error }) {
           </div>
         </div>
       </section>
-
-      {/* ---------- FLOATING CTA ---------- */}
-      <div className={`vk-float${floatVisible ? " show" : ""}`} aria-hidden={!floatVisible}>
-        <button
-          type="button"
-          className="vk-btn vk-btn--ink vk-btn--full"
-          onClick={onSignIn}
-          disabled={busy}
-          tabIndex={floatVisible ? 0 : -1}
-        >
-          <span className="vk-btn-label">{busy ? "Redirecting to Google" : "Continue with Google"}</span>
-        </button>
-      </div>
 
       {/* ---------- FOOTER ---------- */}
       <footer className="vk-foot">
