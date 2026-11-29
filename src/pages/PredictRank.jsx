@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FaArrowRight, FaChartLine } from "react-icons/fa";
 import { compositeScore, estimateRank, formatNumber, KCET_MAX, MAX_RANK, PUC_MAX } from "../lib/rank";
 import { reducedMotion, useCountUp } from "../lib/motion";
-import { Empty, NumberField, PageHead } from "../components/ui";
+import { Empty, NumberField, PageHead, SubmitButton } from "../components/ui";
 
 function RankResult({ result }) {
   const score = useCountUp(result.score, 1300);
-  const low = useCountUp(result.low, 1500, 150);
-  const high = useCountUp(result.high, 1500, 150);
+  const low = useCountUp(result.low, 1500, 120);
+  const high = useCountUp(result.high, 1500, 120);
   const [on, setOn] = useState(false);
 
   useEffect(() => {
@@ -15,42 +14,47 @@ function RankResult({ result }) {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const C = 2 * Math.PI * 52;
   const top = Math.max(0.01, ((result.low + result.high) / 2 / MAX_RANK) * 100);
 
   return (
     <div className="result">
-      <div className="gauge">
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle className="g-track" cx="60" cy="60" r="52" />
-          <circle
-            className="g-fill"
-            cx="60"
-            cy="60"
-            r="52"
-            style={{ strokeDasharray: C, strokeDashoffset: on ? C * (1 - result.score / 200) : C }}
-          />
-        </svg>
-        <div className="gauge-c">
-          <span className="gauge-num">{score.toFixed(1)}</span>
-          <span className="gauge-of">of 200</span>
+      <p className="mono-label">Estimated rank</p>
+      <p className="big">
+        {formatNumber(low)}
+        <span className="dash">–</span>
+        {formatNumber(high)}
+      </p>
+
+      <div className="stats">
+        <div className="stat">
+          <span className="mono-label">Score</span>
+          <span className="stat-val">
+            {score.toFixed(1)}
+            <small> / 200</small>
+          </span>
+        </div>
+        <div className="stat">
+          <span className="mono-label">Standing</span>
+          <span className="stat-val">Top {top < 1 ? top.toFixed(2) : top.toFixed(1)}%</span>
         </div>
       </div>
 
-      <div className="result-body">
-        <p className="label">Estimated rank</p>
-        <p className="big">
-          {formatNumber(low)}
-          <span className="dash">–</span>
-          {formatNumber(high)}
-        </p>
-        <div className="facts">
-          <span className="fact">KCET {result.kcet} / 180</span>
-          <span className="fact">PUC {result.puc} / 600</span>
-          <span className="fact fact-dark">Roughly top {top < 1 ? top.toFixed(2) : top.toFixed(1)}%</span>
-        </div>
-        <p className="muted">A rough estimate for planning only. Not an official KEA rank.</p>
+      <div className="scale scale-lg">
+        <span className="scale-fill" style={{ transform: `scaleX(${on ? result.score / 200 : 0})` }} />
       </div>
+      <div className="ticks" aria-hidden="true">
+        <span>0</span>
+        <span>50</span>
+        <span>100</span>
+        <span>150</span>
+        <span>200</span>
+      </div>
+
+      <div className="facts">
+        <span className="fact">KCET {result.kcet} / 180</span>
+        <span className="fact">PUC {result.puc} / 600</span>
+      </div>
+      <p className="muted">A rough estimate for planning only. Not an official KEA rank.</p>
     </div>
   );
 }
@@ -92,10 +96,15 @@ export default function PredictRank() {
 
   return (
     <div className="container page">
-      <PageHead eyebrow="Predict rank" title="What rank can I get?" sub="Your KCET and PUC marks count 50/50 toward your rank." />
+      <PageHead
+        index="01"
+        eyebrow="Predict rank"
+        title="What rank can I get?"
+        sub="Your KCET and PUC marks count equally toward your rank."
+      />
 
       <div className="split">
-        <form className="card rise" style={{ "--d": "200ms" }} onSubmit={onSubmit} noValidate>
+        <form className="panel rise" style={{ "--d": "200ms" }} onSubmit={onSubmit} noValidate>
           <NumberField
             label="KCET marks"
             suffix="/ 180"
@@ -115,17 +124,14 @@ export default function PredictRank() {
             onChange={setPuc}
             error={puc !== "" && !pucValid ? "Enter a value from 0 to 600" : ""}
           />
-          <button type="submit" className="btn btn-dark btn-block" disabled={!result}>
-            <span>Predict my rank</span>
-            <FaArrowRight className="nudge" aria-hidden="true" />
-          </button>
+          <SubmitButton disabled={!result}>Predict my rank</SubmitButton>
         </form>
 
-        <div ref={resultRef} className="card card-soft rise" style={{ "--d": "300ms" }} aria-live="polite">
+        <div ref={resultRef} className="panel panel-soft rise" style={{ "--d": "300ms" }} aria-live="polite">
           {shown > 0 && result ? (
             <RankResult key={shown} result={result} />
           ) : (
-            <Empty icon={FaChartLine} title="Your estimate shows up here" sub="Fill in both marks and tap Predict." />
+            <Empty title="Your estimate shows up here" sub="Fill in both marks and press Predict." />
           )}
         </div>
       </div>
