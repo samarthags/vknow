@@ -2,25 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import "../welcome.css";
 import { isConfigured, configFailed } from "../supabase";
 
-/* ============ settings ============ */
-const INTRO_ONCE = true; // true = intro plays once per browser tab session. false = every load.
-
 /* ============ helpers ============ */
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 
 const reduced = () =>
   typeof window !== "undefined" &&
   window.matchMedia &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const shouldIntro = () => {
-  if (typeof window === "undefined" || reduced()) return false;
-  if (!INTRO_ONCE) return true;
-  try {
-    return !window.sessionStorage.getItem("wl-intro");
-  } catch (e) {
-    return true;
-  }
+const goTo = (id) => {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
 };
 
 function useInView(threshold = 0.2, once = true) {
@@ -50,108 +43,52 @@ function useInView(threshold = 0.2, once = true) {
   return [ref, inView];
 }
 
-/* scroll progress (0..1) through a tall "stage" element, eased, rAF driven */
-function useStageProgress(ref, onFrame, { ease = 0.1, continuous = false } = {}) {
-  const cb = useRef(onFrame);
-  cb.current = onFrame;
+/* progress (0..1) through a tall element while it is pinned */
+function useScrollProgress(ref, onProgress) {
+  const cb = useRef(onProgress);
+  cb.current = onProgress;
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    const rm = reduced();
-    let target = 0;
-    let cur = 0;
     let raf = 0;
-    let visible = true;
-
-    const measure = () => {
+    const run = () => {
+      raf = 0;
       const r = el.getBoundingClientRect();
       const total = r.height - window.innerHeight;
-      target = total > 0 ? clamp(-r.top / total, 0, 1) : 0;
-    };
-    const frame = (now) => {
-      raf = 0;
-      cur += (target - cur) * (rm ? 1 : ease);
-      if (Math.abs(target - cur) < 0.0004) cur = target;
-      cb.current(cur, now, rm);
-      if (visible && (continuous || cur !== target)) raf = requestAnimationFrame(frame);
+      cb.current(total > 0 ? clamp(-r.top / total, 0, 1) : 1);
     };
     const kick = () => {
-      measure();
-      if (!raf && visible) raf = requestAnimationFrame(frame);
+      if (!raf) raf = requestAnimationFrame(run);
     };
-
-    let io = null;
-    if ("IntersectionObserver" in window) {
-      io = new IntersectionObserver(
-        ([e]) => {
-          visible = e.isIntersecting;
-          if (visible) kick();
-        },
-        { rootMargin: "120px" }
-      );
-      io.observe(el);
-    }
-    kick();
+    run();
     window.addEventListener("scroll", kick, { passive: true });
     window.addEventListener("resize", kick);
     return () => {
       window.removeEventListener("scroll", kick);
       window.removeEventListener("resize", kick);
-      if (io) io.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [ref, ease, continuous]);
-}
-
-function useTweenNumber(target, duration = 700) {
-  const [v, setV] = useState(target);
-  const cur = useRef(target);
-  useEffect(() => {
-    if (reduced()) {
-      cur.current = target;
-      setV(target);
-      return undefined;
-    }
-    const from = cur.current;
-    let raf = 0;
-    let start = 0;
-    const tick = (now) => {
-      if (!start) start = now;
-      const p = Math.min(1, (now - start) / duration);
-      const val = from + (target - from) * (1 - Math.pow(1 - p, 3));
-      cur.current = val;
-      setV(val);
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
-  return v;
+  }, [ref]);
 }
 
 function Reveal({ as: Tag = "div", className = "", delay = 0, children, ...rest }) {
   const [ref, inView] = useInView(0.15);
   return (
-    <Tag
-      ref={ref}
-      className={`reveal${inView ? " in" : ""} ${className}`}
-      style={{ "--d": `${delay}ms` }}
-      {...rest}
-    >
+    <Tag ref={ref} className={`vk-rv${inView ? " in" : ""} ${className}`} style={{ "--d": `${delay}ms` }} {...rest}>
       {children}
     </Tag>
   );
 }
 
-/* headings that slide up word by word when scrolled into view */
+/* headings whose words rise into place when scrolled into view */
 function Split({ as: Tag = "h2", text, className = "", delay = 0 }) {
   const [ref, inView] = useInView(0.3);
   return (
-    <Tag ref={ref} className={`wl-words${inView ? " in" : ""} ${className}`} aria-label={text}>
+    <Tag ref={ref} className={`vk-words${inView ? " in" : ""} ${className}`} aria-label={text}>
       <span aria-hidden="true">
         {text.split(" ").map((w, i) => (
           <span key={i}>
-            <span className="wl-sw">
+            <span className="vk-sw">
               <span style={{ "--i": i, "--dl": `${delay}ms` }}>{w}</span>
             </span>{" "}
           </span>
@@ -161,7 +98,7 @@ function Split({ as: Tag = "h2", text, className = "", delay = 0 }) {
   );
 }
 
-function CountUp({ to, prefix = "", suffix = "", duration = 1600 }) {
+function CountUp({ to, prefix = "", suffix = "", duration = 1800 }) {
   const [ref, inView] = useInView(0.5);
   const [val, setVal] = useState(0);
   useEffect(() => {
@@ -190,23 +127,43 @@ function CountUp({ to, prefix = "", suffix = "", duration = 1600 }) {
   );
 }
 
-function Headline({ parts, start = 150, step = 80 }) {
-  let i = 0;
-  return parts.map((part, pi) =>
-    part.text.split(" ").map((word, wi) => {
-      const d = start + i * step;
-      i += 1;
-      return (
-        <span key={`${pi}-${wi}`}>
-          <span className="wl-w">
-            <span className={`wl-w-in${part.cls ? ` ${part.cls}` : ""}`} style={{ "--d": `${d}ms` }}>
-              {word}
+/* odometer: every digit is a column that rolls to its new value */
+function Roll({ value, prefix = "", className = "" }) {
+  const text = Math.round(value).toLocaleString("en-IN");
+  const chars = text.split("");
+  const n = chars.length;
+  return (
+    <span className={`vk-roll ${className}`} role="text" aria-label={`${prefix}${text}`}>
+      <span aria-hidden="true">
+        {prefix && <span className="vk-roll-p">{prefix}</span>}
+        {chars.map((ch, i) =>
+          /\d/.test(ch) ? (
+            <span className="vk-dig" key={n - i}>
+              <span style={{ transform: `translateY(${-Number(ch) * 10}%)` }}>
+                {"0123456789".split("").map((d) => (
+                  <span key={d}>{d}</span>
+                ))}
+              </span>
             </span>
-          </span>{" "}
-        </span>
-      );
-    })
+          ) : (
+            <span className="vk-sep" key={n - i}>
+              {ch}
+            </span>
+          )
+        )}
+      </span>
+    </span>
   );
+}
+
+function Headline({ text, start = 250, step = 85 }) {
+  return text.split(" ").map((word, i) => (
+    <span key={i}>
+      <span className="vk-w">
+        <span style={{ "--d": `${start + i * step}ms` }}>{word}</span>
+      </span>{" "}
+    </span>
+  ));
 }
 
 function Magnetic({ children, className = "", ...rest }) {
@@ -214,8 +171,8 @@ function Magnetic({ children, className = "", ...rest }) {
   const onMove = (e) => {
     if (e.pointerType !== "mouse" || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    ref.current.style.setProperty("--tx", `${(e.clientX - r.left - r.width / 2) * 0.1}px`);
-    ref.current.style.setProperty("--ty", `${(e.clientY - r.top - r.height / 2) * 0.2}px`);
+    ref.current.style.setProperty("--tx", `${(e.clientX - r.left - r.width / 2) * 0.12}px`);
+    ref.current.style.setProperty("--ty", `${(e.clientY - r.top - r.height / 2) * 0.25}px`);
   };
   const onLeave = () => {
     if (!ref.current) return;
@@ -229,143 +186,57 @@ function Magnetic({ children, className = "", ...rest }) {
   );
 }
 
-const goTo = (id) => {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
-};
-
-/* ============ intro curtain ============ */
-const GREETINGS = ["ನಮಸ್ಕಾರ", "ಸ್ವಾಗತ", "Let's begin"];
-
-function Intro({ onDone }) {
-  const [count, setCount] = useState(0);
-  const [leaving, setLeaving] = useState(false);
-  const doneRef = useRef(onDone);
-  doneRef.current = onDone;
-
-  useEffect(() => {
-    let raf = 0;
-    let start = 0;
-    let timer = 0;
-    const dur = 2400;
-    const tick = (now) => {
-      if (!start) start = now;
-      const p = Math.min(1, (now - start) / dur);
-      setCount(Math.round((1 - Math.pow(1 - p, 2.2)) * 100));
-      if (p < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        timer = window.setTimeout(() => {
-          setLeaving(true);
-          timer = window.setTimeout(() => doneRef.current(), 1000);
-        }, 250);
-      }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  const gi = count < 34 ? 0 : count < 67 ? 1 : 2;
-
-  return (
-    <div className={`wl-intro${leaving ? " leaving" : ""}`} role="status" aria-label="Loading">
-      <div className="wl-intro-top">
-        <span>VKnow Mentors</span>
-        <span>ಬೆಂಗಳೂರು · Bengaluru</span>
-      </div>
-
-      <div className="wl-intro-mark" aria-hidden="true">
-        {"vknow".split("").map((ch, i) => (
-          <span className="wl-intro-l" key={i}>
-            <span style={{ "--i": i }}>{ch}</span>
-          </span>
-        ))}
-        <i className="wl-intro-dot" />
-      </div>
-
-      <div className="wl-intro-bot">
-        <span className="wl-intro-greet" key={gi}>
-          {GREETINGS[gi]}
-        </span>
-        <span className="wl-intro-count">
-          {count}
-          <small>%</small>
-        </span>
-      </div>
-
-      <span className="wl-intro-line" style={{ transform: `scaleX(${count / 100})` }} />
-    </div>
-  );
-}
-
-/* ============ cursor ring (desktop only) ============ */
-function Cursor() {
-  const ref = useRef(null);
-  useEffect(() => {
-    if (reduced() || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return undefined;
-    const el = ref.current;
-    if (!el) return undefined;
-    let x = 0;
-    let y = 0;
-    let cx = 0;
-    let cy = 0;
-    let raf = 0;
-    let seen = false;
-    const move = (e) => {
-      x = e.clientX;
-      y = e.clientY;
-      if (!seen) {
-        seen = true;
-        cx = x;
-        cy = y;
-        el.classList.add("on");
-      }
-      const hot = e.target && e.target.closest && e.target.closest("button, a, [data-cursor]");
-      el.classList.toggle("hot", Boolean(hot));
-    };
-    const leave = () => el.classList.remove("on");
-    const enter = () => seen && el.classList.add("on");
-    const tick = () => {
-      cx += (x - cx) * 0.2;
-      cy += (y - cy) * 0.2;
-      el.style.transform = `translate(${cx}px, ${cy}px)`;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    window.addEventListener("pointermove", move, { passive: true });
-    document.documentElement.addEventListener("pointerleave", leave);
-    document.documentElement.addEventListener("pointerenter", enter);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", move);
-      document.documentElement.removeEventListener("pointerleave", leave);
-      document.documentElement.removeEventListener("pointerenter", enter);
-    };
-  }, []);
-  return (
-    <div className="wl-cursor" ref={ref} aria-hidden="true">
-      <i />
-    </div>
-  );
-}
-
-/* ============ content ============ */
-const CHIPS = [
-  { t: "Marks", sx: 6, sy: 24, sr: -12, d: 1.1 },
-  { t: "Rank", sx: 62, sy: 12, sr: 9, d: 0.6 },
-  { t: "Cutoffs", sx: 40, sy: 68, sr: -7, d: 1.3 },
-  { t: "Quota", sx: 76, sy: 42, sr: 14, d: 0.8 },
-  { t: "Category", sx: 14, sy: 64, sr: 8, d: 1.4 },
-  { t: "Option entry", sx: 50, sy: 34, sr: -15, d: 0.5 },
-  { t: "Round 2", sx: 28, sy: 10, sr: 6, d: 1.0 },
-  { t: "Branches", sx: 80, sy: 78, sr: -9, d: 0.7 },
-  { t: "Colleges", sx: 2, sy: 84, sr: 11, d: 1.2 },
+/* ============ rank demo model (illustration only) ============ */
+const TOTAL_TAKERS = 300000;
+const ANCHORS = [
+  [0, 300000],
+  [30, 250000],
+  [60, 160000],
+  [90, 80000],
+  [120, 25000],
+  [140, 6000],
+  [150, 1800],
+  [160, 600],
+  [170, 150],
+  [180, 1],
 ];
 
-const MARQUEE = ["Rank prediction", "Marks prediction", "Option entry", "Scholarships", "Real student data", "No ads"];
+function estimate(marks) {
+  let rank = 1;
+  for (let i = 0; i < ANCHORS.length - 1; i += 1) {
+    const [m0, r0] = ANCHORS[i];
+    const [m1, r1] = ANCHORS[i + 1];
+    if (marks >= m0 && marks <= m1) {
+      const t = (marks - m0) / (m1 - m0);
+      rank = Math.pow(10, lerp(Math.log10(r0), Math.log10(r1), t));
+      break;
+    }
+  }
+  const step = rank < 100 ? 1 : rank < 1000 ? 10 : rank < 10000 ? 50 : 100;
+  const snap = (v) => Math.max(1, Math.round(v / step) * step);
+  const lo = snap(rank * 0.88);
+  const hi = Math.min(TOTAL_TAKERS, snap(rank * 1.14));
+  return { lo, hi: Math.max(hi, lo + 1), mid: rank };
+}
+
+const rankPos = (r) => clamp(Math.log10(Math.max(1, r)) / Math.log10(TOTAL_TAKERS), 0, 1);
+
+/* ============ content ============ */
+const CITIES = [
+  ["ಬೆಂಗಳೂರು", "Bengaluru"],
+  ["ಮೈಸೂರು", "Mysuru"],
+  ["ಹುಬ್ಬಳ್ಳಿ", "Hubballi"],
+  ["ಮಂಗಳೂರು", "Mangaluru"],
+  ["ಬೆಳಗಾವಿ", "Belagavi"],
+  ["ಕಲಬುರಗಿ", "Kalaburagi"],
+  ["ಶಿವಮೊಗ್ಗ", "Shivamogga"],
+  ["ತುಮಕೂರು", "Tumakuru"],
+  ["ದಾವಣಗೆರೆ", "Davanagere"],
+  ["ಉಡುಪಿ", "Udupi"],
+  ["ಹಾಸನ", "Hassan"],
+  ["ಬಳ್ಳಾರಿ", "Ballari"],
+  ["ವಿಜಯಪುರ", "Vijayapura"],
+];
 
 const MANIFESTO =
   "We know the uncertainty that comes with KCET. The marks, the ranks, the cutoffs, the counselling rounds and the endless questions about which college to choose. We've been through this journey too.";
@@ -379,32 +250,28 @@ const LEDGER = [
 
 const FEATURES = [
   {
-    num: "01",
+    key: "Rank prediction",
     title: "KCET Rank Prediction",
-    text: "Built on historical student data from official KEA-published information, cross-checked against more than 100 real samples. A realistic range, not an unsupported guess.",
-    tags: ["2024 · 2025 · 2026 data", "100+ real samples", "Realistic range"],
-    cls: "wl-p-a",
+    text: "Built on historical student data from official KEA-published information, cross-checked against more than 100 real samples. You get a realistic range, not an unsupported guess.",
+    tags: ["2024, 2025 and 2026 data", "100+ real samples", "A realistic range"],
   },
   {
-    num: "02",
+    key: "Marks prediction",
     title: "KCET Marks Prediction",
-    text: "Upload your Physics, Chemistry and Maths papers, or enter answers manually. Once KEA releases the official key, we match your options and calculate your marks.",
+    text: "Upload your Physics, Chemistry and Maths papers, or enter your answers by hand. When KEA releases the official key, we match your options and calculate your marks.",
     tags: ["Upload images", "Manual entry", "Official KEA key"],
-    cls: "wl-p-b",
   },
   {
-    num: "03",
+    key: "Option entry",
     title: "KCET Option Entry",
-    text: "Enter your KCET number, marks or rank, category and quota. We analyse KEA cutoffs to show suitable colleges and branches across counselling rounds.",
-    tags: ["2025 + 2026 cutoffs", "All rounds", "Mentor-assisted"],
-    cls: "wl-p-c",
+    text: "Enter your KCET number, marks or rank, category and quota. We read the KEA cutoffs and show suitable colleges and branches across every counselling round.",
+    tags: ["2025 and 2026 cutoffs", "All rounds", "Mentor assisted"],
   },
   {
-    num: "04",
+    key: "Scholarships",
     title: "Scholarships",
-    text: "A dedicated section that helps you discover scholarships that can support your education. An independent initiative by VKnow Mentors.",
+    text: "A dedicated section that helps you find scholarships to support your education. An independent initiative by VKnow Mentors.",
     tags: ["Easy to browse", "Built for students"],
-    cls: "wl-p-d",
   },
 ];
 
@@ -431,36 +298,18 @@ const FAQ = [
   ],
 ];
 
-const CITIES = [
-  ["ಬೆಂಗಳೂರು", "Bengaluru"],
-  ["ಮೈಸೂರು", "Mysuru"],
-  ["ಹುಬ್ಬಳ್ಳಿ", "Hubballi"],
-  ["ಮಂಗಳೂರು", "Mangaluru"],
-  ["ಬೆಳಗಾವಿ", "Belagavi"],
-  ["ಕಲಬುರಗಿ", "Kalaburagi"],
-  ["ಶಿವಮೊಗ್ಗ", "Shivamogga"],
-  ["ತುಮಕೂರು", "Tumakuru"],
-  ["ದಾವಣಗೆರೆ", "Davanagere"],
-  ["ಉಡುಪಿ", "Udupi"],
-  ["ಹಾಸನ", "Hassan"],
-  ["ಬಳ್ಳಾರಿ", "Ballari"],
-  ["ವಿಜಯಪುರ", "Vijayapura"],
-];
-
 const FOOT_COLS = [
   [
     "Explore",
     [
-      ["Rank prediction", "features"],
-      ["Marks prediction", "features"],
-      ["Option entry", "features"],
-      ["Scholarships", "features"],
+      ["Try the rank demo", "demo"],
+      ["What you get", "features"],
+      ["Our data", "data"],
     ],
   ],
   [
     "Platform",
     [
-      ["Our data", "data"],
       ["Mentor", "mentor"],
       ["Pricing", "pricing"],
       ["Straight answers", "faq"],
@@ -470,59 +319,94 @@ const FOOT_COLS = [
 ];
 
 /* ============ pieces ============ */
-function SignInButton({ onSignIn, busy, light = false }) {
+function SignInButton({ onSignIn, busy, tone = "ink" }) {
   return (
-    <Magnetic className={`btn-primary${light ? " btn-light" : ""}`} onClick={onSignIn} disabled={busy}>
-      <span className="btn-g" aria-hidden="true">
-        {busy ? <span className="spinner" /> : "G"}
-      </span>
-      <span className="btn-label">{busy ? "Redirecting" : "Continue with Google"}</span>
-      <span className="btn-arrow" aria-hidden="true">
-        →
-      </span>
+    <Magnetic className={`vk-btn vk-btn--${tone}`} onClick={onSignIn} disabled={busy}>
+      {busy && <span className="vk-spin" aria-hidden="true" />}
+      <span className="vk-btn-label">{busy ? "Redirecting to Google" : "Continue with Google"}</span>
     </Magnetic>
   );
 }
 
-/* marquee that reacts to scroll speed + direction */
-function Marquee({ items }) {
-  const trackRef = useRef(null);
+function Demo({ onSignIn, busy }) {
+  const [marks, setMarks] = useState(72);
+  const touched = useRef(false);
+  const [ref, inView] = useInView(0.35);
+
+  /* the first time it scrolls in, it plays itself so people see what it does */
   useEffect(() => {
-    const el = trackRef.current;
-    if (!el || reduced()) return undefined;
-    let x = 0;
-    let dir = -1;
-    let vel = 0;
-    let lastY = window.scrollY;
+    if (!inView || reduced()) {
+      if (inView) setMarks(138);
+      return undefined;
+    }
     let raf = 0;
-    const tick = () => {
-      const y = window.scrollY;
-      const dy = y - lastY;
-      lastY = y;
-      vel += (dy - vel) * 0.12;
-      if (Math.abs(dy) > 0.5) dir = dy > 0 ? -1 : 1;
-      x += dir * (0.7 + Math.min(Math.abs(vel), 50) * 0.35);
-      const half = el.scrollWidth / 2;
-      if (half > 0) {
-        if (x <= -half) x += half;
-        if (x > 0) x -= half;
-      }
-      const skew = clamp(-vel * 0.25, -8, 8);
-      el.style.transform = `translate3d(${x.toFixed(1)}px,0,0) skewX(${skew.toFixed(2)}deg)`;
-      raf = requestAnimationFrame(tick);
+    let start = 0;
+    const from = 72;
+    const to = 138;
+    const dur = 3200;
+    const tick = (now) => {
+      if (touched.current) return;
+      if (!start) start = now;
+      const p = Math.min(1, (now - start) / dur);
+      setMarks(Math.round(lerp(from, to, 1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [inView]);
+
+  const { lo, hi, mid } = estimate(marks);
+  const ahead = clamp(100 - (mid / TOTAL_TAKERS) * 100, 0, 99.9);
+  const left = rankPos(lo) * 100;
+  const width = Math.max(2.2, (rankPos(hi) - rankPos(lo)) * 100);
+
   return (
-    <div className="wl-marq" aria-hidden="true">
-      <div className="wl-marq-track" ref={trackRef}>
-        {[...items, ...items].map((t, i) => (
-          <span className="wl-marq-item" key={i}>
-            {t}
-            <i />
-          </span>
-        ))}
+    <div className="vk-demo" id="demo" ref={ref}>
+      <p className="vk-demo-ask">Try it. Drag to set your KCET marks.</p>
+
+      <div className="vk-demo-marks">
+        <Roll value={marks} className="vk-big" />
+        <span className="vk-of">out of 180</span>
+      </div>
+
+      <input
+        className="vk-range"
+        type="range"
+        min="0"
+        max="180"
+        step="1"
+        value={marks}
+        aria-label="Your KCET marks out of 180"
+        style={{ "--pct": `${(marks / 180) * 100}%` }}
+        onChange={(e) => {
+          touched.current = true;
+          setMarks(Number(e.target.value));
+        }}
+      />
+
+      <p className="vk-demo-lead">Your rank could land between</p>
+      <div className="vk-demo-rank">
+        <Roll value={lo} className="vk-big vk-big--rank" />
+        <span className="vk-demo-to">and</span>
+        <Roll value={hi} className="vk-big vk-big--rank" />
+      </div>
+
+      <div className="vk-line" aria-hidden="true">
+        <span className="vk-line-band" style={{ left: `${left}%`, width: `${width}%` }} />
+      </div>
+      <div className="vk-line-lab" aria-hidden="true">
+        <span>Rank 1</span>
+        <span>{TOTAL_TAKERS.toLocaleString("en-IN")}</span>
+      </div>
+
+      <p className="vk-demo-ahead">
+        That is ahead of roughly <strong>{ahead.toFixed(ahead > 99 ? 1 : 0)}%</strong> of test takers.
+      </p>
+      <p className="fine">A simple illustration, not a prediction. Sign in for your real range from 135,000+ records.</p>
+
+      <div className="vk-cta">
+        <SignInButton onSignIn={onSignIn} busy={busy} />
+        <p className="fine">Sign in with Google. No password needed.</p>
       </div>
     </div>
   );
@@ -531,63 +415,34 @@ function Marquee({ items }) {
 function LedgerRow({ year, n, pct, hot, delay }) {
   const [ref, inView] = useInView(0.5);
   return (
-    <div className="wl-led-row" ref={ref}>
-      <span className="wl-led-year">{year}</span>
-      <span className="wl-led-track">
+    <div className="vk-led-row" ref={ref}>
+      <span className="vk-led-year">{year}</span>
+      <span className="vk-led-track">
         <span
-          className={`wl-led-fill${hot ? " hot" : ""}`}
+          className={`vk-led-fill${hot ? " hot" : ""}`}
           style={{ transform: `scaleX(${inView ? pct / 100 : 0})`, transitionDelay: `${delay}ms` }}
         />
       </span>
-      <span className="wl-led-n">
+      <span className="vk-led-n">
         <CountUp to={n} suffix="+" />
       </span>
     </div>
   );
 }
 
-function Tilt({ className = "", delay = 0, children }) {
-  const ref = useRef(null);
-  const move = (e) => {
-    if (e.pointerType !== "mouse" || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width - 0.5;
-    const py = (e.clientY - r.top) / r.height - 0.5;
-    ref.current.style.transform = `perspective(900px) rotateX(${(-py * 8).toFixed(2)}deg) rotateY(${(px * 10).toFixed(2)}deg)`;
-    ref.current.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    ref.current.style.setProperty("--my", `${e.clientY - r.top}px`);
-  };
-  const leave = () => {
-    if (ref.current) ref.current.style.transform = "";
-  };
-  return (
-    <Reveal className="wl-tilt-wrap" delay={delay}>
-      <div ref={ref} className={`wl-tilt ${className}`} onPointerMove={move} onPointerLeave={leave} data-cursor>
-        {children}
-      </div>
-    </Reveal>
-  );
-}
-
 function Faq() {
   const [open, setOpen] = useState(0);
   return (
-    <div className="wl-faq">
+    <div className="vk-faq">
       {FAQ.map(([q, a], i) => {
         const isOpen = open === i;
         return (
-          <div key={q} className={`wl-faq-item${isOpen ? " open" : ""}`}>
-            <button
-              type="button"
-              className="wl-faq-q"
-              aria-expanded={isOpen}
-              onClick={() => setOpen(isOpen ? -1 : i)}
-            >
-              <span className="wl-faq-num">{String(i + 1).padStart(2, "0")}</span>
-              <span className="wl-faq-text">{q}</span>
-              <span className="wl-faq-icon" aria-hidden="true" />
+          <div key={q} className={`vk-faq-item${isOpen ? " open" : ""}`}>
+            <button type="button" className="vk-faq-q" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : i)}>
+              <span>{q}</span>
+              <span className="vk-plus" aria-hidden="true" />
             </button>
-            <div className="wl-faq-a">
+            <div className="vk-faq-a">
               <div>
                 <p>{a}</p>
               </div>
@@ -602,45 +457,41 @@ function Faq() {
 function PricingBuilder({ onSignIn, busy }) {
   const [addon, setAddon] = useState(false);
   const total = 99 + (addon ? 100 : 0);
-  const shown = Math.round(useTweenNumber(total, 600));
   return (
-    <div className="wl-build">
-      <div className="wl-build-row on">
-        <span className="wl-check" aria-hidden="true">
-          ✓
-        </span>
-        <div className="wl-build-info">
-          <span className="wl-build-name">KCET Prediction</span>
-          <span className="wl-build-desc">One-time. Rank and marks analysis included.</span>
+    <div className="vk-build">
+      <div className="vk-build-row">
+        <div className="vk-build-info">
+          <span className="vk-build-name">KCET Prediction</span>
+          <span className="vk-build-desc">One-time. Rank and marks analysis included.</span>
         </div>
-        <span className="wl-build-price">₹99</span>
+        <span className="vk-build-price">₹99</span>
       </div>
 
       <button
         type="button"
         role="switch"
         aria-checked={addon}
-        className={`wl-build-row wl-build-toggle${addon ? " on" : ""}`}
+        className={`vk-build-row vk-build-toggle${addon ? " on" : ""}`}
         onClick={() => setAddon((v) => !v)}
       >
-        <span className="wl-switch" aria-hidden="true">
+        <span className="vk-switch" aria-hidden="true">
           <i />
         </span>
-        <div className="wl-build-info">
-          <span className="wl-build-name">Human-assisted option entry</span>
-          <span className="wl-build-desc">Personal guidance and direct communication with our mentor.</span>
-        </div>
-        <span className="wl-build-price">+₹100</span>
+        <span className="vk-build-info">
+          <span className="vk-build-name">Human-assisted option entry</span>
+          <span className="vk-build-desc">Personal guidance and direct communication with our mentor.</span>
+        </span>
+        <span className="vk-build-price">+₹100</span>
       </button>
 
-      <div className="wl-build-total">
-        <span className="mono-label">Total</span>
-        <span className="wl-build-num">₹{shown}</span>
+      <div className="vk-build-total">
+        <span>Total</span>
+        <Roll value={total} prefix="₹" className="vk-big vk-big--total" />
       </div>
 
-      <div className="wl-build-cta">
+      <div className="vk-build-cta">
         <SignInButton onSignIn={onSignIn} busy={busy} />
-        <p className="fine">No subscriptions · No hidden charges</p>
+        <p className="fine">No subscriptions. No hidden charges.</p>
       </div>
     </div>
   );
@@ -655,10 +506,10 @@ function GiantWord() {
     return () => window.clearInterval(t);
   }, []);
   return (
-    <Reveal className="wl-giant" aria-hidden="true">
-      <div className="wl-giant-col" style={{ transform: `translateY(${-i * 50}%)` }}>
-        <span className="wl-giant-en">vknow</span>
-        <span className="wl-giant-kn">ವಿನೋ</span>
+    <Reveal className="vk-giant" aria-hidden="true">
+      <div className="vk-giant-col" style={{ transform: `translateY(${-i * 50}%)` }}>
+        <span>vknow</span>
+        <span className="vk-giant-kn">ವಿನೋ</span>
       </div>
     </Reveal>
   );
@@ -666,47 +517,18 @@ function GiantWord() {
 
 /* ============ page ============ */
 export default function Login({ onSignIn, busy, error }) {
-  const [intro, setIntro] = useState(shouldIntro);
-
-  const stageRef = useRef(null);
-  const chipRefs = useRef([]);
-  const pointer = useRef({ x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 });
-
-  const manRef = useRef(null);
-  const manWordRefs = useRef([]);
-
-  const hsRef = useRef(null);
-  const trackRef = useRef(null);
-  const hsBar = useRef(null);
-  const hsCount = useRef(null);
-
+  const heroRef = useRef(null);
   const barRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
   const [finalRef, finalVisible] = useInView(0.3, false);
 
-  const finishIntro = () => {
-    if (INTRO_ONCE) {
-      try {
-        window.sessionStorage.setItem("wl-intro", "1");
-      } catch (e) {
-        /* ignore */
-      }
-    }
-    setIntro(false);
-  };
+  const manRef = useRef(null);
+  const manWordRefs = useRef([]);
 
-  /* lock scroll while the intro plays */
-  useEffect(() => {
-    if (!intro) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.scrollTo(0, 0);
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [intro]);
+  const itemRefs = useRef([]);
+  const [active, setActive] = useState(0);
 
-  /* page progress bar + floating CTA */
+  /* top progress bar + floating CTA trigger */
   useEffect(() => {
     let raf = 0;
     const update = () => {
@@ -715,7 +537,7 @@ export default function Login({ onSignIn, busy, error }) {
       const max = doc.scrollHeight - window.innerHeight;
       const p = max > 0 ? window.scrollY / max : 0;
       if (barRef.current) barRef.current.style.transform = `scaleX(${clamp(p, 0, 1)})`;
-      setScrolled(window.scrollY > window.innerHeight * 1.9);
+      setScrolled(window.scrollY > window.innerHeight * 1.2);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -730,179 +552,125 @@ export default function Login({ onSignIn, busy, error }) {
     };
   }, []);
 
-  /* pointer for chip parallax */
+  /* soft yellow glow that follows the pointer in the hero (mouse only) */
+  const onHeroMove = (e) => {
+    if (e.pointerType !== "mouse" || !heroRef.current) return;
+    const r = heroRef.current.getBoundingClientRect();
+    heroRef.current.style.setProperty("--gx", `${e.clientX - r.left}px`);
+    heroRef.current.style.setProperty("--gy", `${e.clientY - r.top}px`);
+  };
+
+  /* manifesto: words darken as you scroll */
+  useScrollProgress(manRef, (p) => {
+    const n = MAN_WORDS.length;
+    const lit = Math.round(clamp(p * 1.15, 0, 1) * n);
+    manWordRefs.current.forEach((el, i) => {
+      if (el) el.classList.toggle("lit", i < lit);
+    });
+    if (manRef.current) manRef.current.classList.toggle("done", p > 0.88);
+  });
+
+  /* features: whichever item crosses the middle of the screen becomes active */
   useEffect(() => {
-    const onMove = (e) => {
-      pointer.current.tx = e.clientX / window.innerWidth;
-      pointer.current.ty = e.clientY / window.innerHeight;
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
+    if (!("IntersectionObserver" in window)) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) setActive(Number(e.target.getAttribute("data-i")));
+        });
+      },
+      { rootMargin: "-45% 0px -50% 0px" }
+    );
+    itemRefs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
   }, []);
 
-  /* hero: chaos -> order */
-  useStageProgress(
-    stageRef,
-    (p, now, rm) => {
-      const st = stageRef.current;
-      if (!st) return;
-      st.style.setProperty("--p", p.toFixed(4));
-      st.classList.toggle("sorted", p > 0.88);
-      if (rm) return;
-      const ptr = pointer.current;
-      ptr.x += (ptr.tx - ptr.x) * 0.06;
-      ptr.y += (ptr.ty - ptr.y) * 0.06;
-      const t = now / 1000;
-      const k = 1 - p;
-      chipRefs.current.forEach((el, i) => {
-        if (!el) return;
-        const d = CHIPS[i].d;
-        const dx = Math.sin(t * 0.7 + i * 1.7) * 10 * k + (ptr.x - 0.5) * 70 * d * k;
-        const dy = Math.cos(t * 0.6 + i * 2.3) * 12 * k + (ptr.y - 0.5) * 70 * d * k;
-        el.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
-      });
-    },
-    { continuous: true }
-  );
-
-  /* manifesto: words light up with scroll */
-  useStageProgress(
-    manRef,
-    (p) => {
-      const n = MAN_WORDS.length;
-      const lit = Math.round(clamp(p * 1.18, 0, 1) * n);
-      manWordRefs.current.forEach((el, i) => {
-        if (el) el.classList.toggle("lit", i < lit);
-      });
-      if (manRef.current) manRef.current.classList.toggle("done", p > 0.9);
-    },
-    { ease: 0.12 }
-  );
-
-  /* features: pinned horizontal scroll */
-  useStageProgress(
-    hsRef,
-    (p) => {
-      const tr = trackRef.current;
-      if (!tr) return;
-      const dist = Math.max(0, tr.offsetWidth - window.innerWidth);
-      tr.style.transform = `translate3d(${(-dist * p).toFixed(1)}px,0,0)`;
-      if (hsBar.current) hsBar.current.style.transform = `scaleX(${p.toFixed(3)})`;
-      if (hsCount.current) {
-        const n = Math.round(p * (FEATURES.length - 1)) + 1;
-        hsCount.current.textContent = `0${n} / 0${FEATURES.length}`;
-      }
-    },
-    { ease: 0.14 }
-  );
-
-  const showFloat = scrolled && !finalVisible && !intro;
+  const showFloat = scrolled && !finalVisible;
 
   return (
-    <div className={`wl${intro ? " wl--intro" : ""}`}>
-      {intro && <Intro onDone={finishIntro} />}
-      <Cursor />
-      <div className="wl-progress" aria-hidden="true">
+    <div className="vk">
+      <div className="vk-progress" aria-hidden="true">
         <span ref={barRef} />
       </div>
 
-      {/* ---------- HERO STAGE ---------- */}
-      <section className="wl-stage" ref={stageRef}>
-        <div className="wl-sticky">
-          <div className="wl-top container">
-            <span className="wordmark">
-              vknow<span className="wordmark-dot" />
-            </span>
-          </div>
+      {/* ---------- HERO ---------- */}
+      <section className="vk-hero" ref={heroRef} onPointerMove={onHeroMove}>
+        <div className="vk-glow" aria-hidden="true" />
 
-          <div className="wl-chips" aria-hidden="true">
-            {CHIPS.map((c, i) => (
-              <span
-                key={c.t}
-                className="wl-chip"
-                ref={(el) => {
-                  chipRefs.current[i] = el;
-                }}
-                style={{
-                  "--i": i,
-                  "--c": i % 3,
-                  "--r": Math.floor(i / 3),
-                  "--sx": `${c.sx}%`,
-                  "--sy": `${c.sy}%`,
-                  "--sr": c.sr,
-                }}
-              >
-                {c.t}
-              </span>
-            ))}
-          </div>
+        <header className="vk-nav vk-wrap">
+          <span className="vk-mark">
+            vknow<span className="vk-dot" />
+          </span>
+          <button type="button" className="vk-nav-btn" onClick={onSignIn} disabled={busy}>
+            Sign in
+          </button>
+        </header>
 
-          <div className="wl-copy container">
-            <p className="kicker wl-fade" style={{ "--d": "60ms" }}>
-              By Karnataka students, for Karnataka students
-            </p>
-
-            <h1 className="wl-title" aria-label="Turning KCET confusion into campus confidence.">
-              <span aria-hidden="true">
-                <Headline
-                  parts={[
-                    { text: "Turning KCET" },
-                    { text: "confusion", cls: "wl-confusion" },
-                    { text: "into campus" },
-                    { text: "confidence.", cls: "wl-confidence" },
-                  ]}
-                />
-              </span>
-            </h1>
-
-            <p className="wl-status wl-fade" style={{ "--d": "700ms" }} aria-hidden="true">
-              <span className="wl-status-a">Marks? Ranks? Cutoffs? Quotas?</span>
-              <span className="wl-status-b">Sorted. Now choose with data.</span>
-            </p>
-
-            <p className="wl-lead wl-fade" style={{ "--d": "800ms" }}>
-              A complete KCET guidance platform: rank prediction, marks analysis, option entry and scholarships, built
-              by two students who went through the same process.
-            </p>
-
-            <div className="wl-cta wl-fade" style={{ "--d": "950ms" }}>
-              <SignInButton onSignIn={onSignIn} busy={busy} />
-              <p className="fine">Sign in with Google · No password needed</p>
-            </div>
-
-            {!isConfigured && (
-              <p className="notice" role="status">
-                {configFailed
-                  ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
-                  : "Supabase is not connected. Add the environment keys to enable sign in."}
-              </p>
-            )}
-            {error && (
-              <p className="notice notice-error" role="alert">
-                {error}
-              </p>
-            )}
-          </div>
-
-          <p className="wl-hint wl-fade" style={{ "--d": "1300ms" }} aria-hidden="true">
-            Scroll to sort it out <span>↓</span>
+        <div className="vk-wrap vk-hero-in">
+          <p className="vk-hello vk-fade" style={{ "--d": "100ms" }}>
+            <span lang="kn">ನಮಸ್ಕಾರ</span>, welcome to VKnow Mentors
           </p>
+
+          <h1 className="vk-title" aria-label="Turning KCET confusion into campus confidence.">
+            <span aria-hidden="true">
+              <Headline text="Turning KCET confusion into campus confidence." />
+            </span>
+          </h1>
+
+          <p className="vk-lead vk-fade" style={{ "--d": "900ms" }}>
+            Marks, ranks, cutoffs, quotas. We know how loud it all gets. VKnow is a complete KCET guidance platform with
+            rank prediction, marks analysis, option entry and scholarships, built by two students from Karnataka who went
+            through the same process and made it simpler for you.
+          </p>
+
+          <div className="vk-cta vk-fade" style={{ "--d": "1100ms" }}>
+            <SignInButton onSignIn={onSignIn} busy={busy} />
+            <button type="button" className="vk-link" onClick={() => goTo("demo")}>
+              See how it works
+            </button>
+          </div>
+
+          {!isConfigured && (
+            <p className="notice" role="status">
+              {configFailed
+                ? "Supabase keys look invalid. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."
+                : "Supabase is not connected. Add the environment keys to enable sign in."}
+            </p>
+          )}
+          {error && (
+            <p className="notice notice-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+
+        <div className="vk-wrap">
+          <Demo onSignIn={onSignIn} busy={busy} />
         </div>
       </section>
 
-      {/* ---------- MARQUEE ---------- */}
-      <Marquee items={MARQUEE} />
+      {/* ---------- CITIES ---------- */}
+      <div className="vk-cities" aria-hidden="true">
+        <div className="vk-cities-track">
+          {[...CITIES, ...CITIES].map(([kn, en], i) => (
+            <span className="vk-city" key={i}>
+              <b lang="kn">{kn}</b>
+              <em>{en}</em>
+              <i />
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* ---------- MANIFESTO ---------- */}
-      <section className="wl-man" ref={manRef}>
-        <div className="wl-man-sticky container">
-          <p className="kicker">Why we built this</p>
-          <p className="wl-man-text" aria-label={MANIFESTO}>
+      <section className="vk-man" ref={manRef}>
+        <div className="vk-man-sticky vk-wrap">
+          <p className="vk-man-text" aria-label={MANIFESTO}>
             <span aria-hidden="true">
               {MAN_WORDS.map((w, i) => (
                 <span key={i}>
                   <span
-                    className="wl-man-w"
+                    className="vk-man-w"
                     ref={(el) => {
                       manWordRefs.current[i] = el;
                     }}
@@ -913,101 +681,104 @@ export default function Login({ onSignIn, busy, error }) {
               ))}
             </span>
           </p>
-          <p className="wl-man-kn" aria-hidden="true">
+          <p className="vk-man-kn" lang="kn" aria-hidden="true">
             ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
           </p>
         </div>
       </section>
 
-      {/* ---------- DATA LEDGER ---------- */}
-      <section id="data" className="wl-section container">
-        <Reveal className="wl-head">
-          <p className="kicker">Predictions backed by real student data</p>
-          <Split text="135,000+ student records behind every estimate." className="wl-h2" />
+      {/* ---------- DATA ---------- */}
+      <section id="data" className="vk-sec vk-wrap">
+        <Reveal className="vk-head">
+          <Split text="135,000+ student records behind every estimate." className="vk-h2" />
+          <p className="vk-sub">
+            Collected from official KEA-published information and cross-checked against more than 100 real data samples.
+          </p>
         </Reveal>
 
-        <div className="wl-ledger">
+        <div className="vk-ledger">
           {LEDGER.map((row, i) => (
             <LedgerRow key={row.year} {...row} delay={i * 150} />
           ))}
         </div>
-        <Reveal>
-          <p className="wl-note">
-            Collected from official KEA-published information and cross-checked against more than 100 real data
-            samples. Predictions are estimates based on historical data. Actual ranks may vary.
-          </p>
-        </Reveal>
+        <p className="fine vk-left">Predictions are estimates based on historical data. Actual ranks may vary.</p>
       </section>
 
-      {/* ---------- FEATURES (pinned horizontal) ---------- */}
-      <section id="features" className="wl-hs" ref={hsRef} style={{ "--n": FEATURES.length }}>
-        <div className="wl-hs-sticky">
-          <div className="wl-hs-top container">
-            <div className="wl-hs-title">
-              <p className="kicker">What you get</p>
-              <Split text="Everything for your KCET journey." className="wl-h2 wl-h2-sm" />
+      {/* ---------- FEATURES ---------- */}
+      <section id="features" className="vk-sec vk-wrap">
+        <div className="vk-jr">
+          <aside className="vk-jr-side">
+            <div className="vk-jr-stick">
+              <Split text="Everything for your KCET journey." className="vk-h2 vk-h2--sm" />
+              <ol className="vk-rail">
+                <span
+                  className="vk-rail-fill"
+                  aria-hidden="true"
+                  style={{ transform: `scaleY(${FEATURES.length > 1 ? active / (FEATURES.length - 1) : 0})` }}
+                />
+                {FEATURES.map((f, i) => (
+                  <li key={f.key} className={i === active ? "on" : i < active ? "past" : ""}>
+                    <button type="button" onClick={() => goTo(`vk-f-${i}`)}>
+                      {f.key}
+                    </button>
+                  </li>
+                ))}
+              </ol>
             </div>
-            <span className="wl-hs-count" ref={hsCount}>
-              01 / 0{FEATURES.length}
-            </span>
-          </div>
+          </aside>
 
-          <div className="wl-hs-viewport">
-            <div className="wl-hs-track" ref={trackRef}>
-              {FEATURES.map((f) => (
-                <article key={f.num} className={`wl-panel ${f.cls}`} data-cursor>
-                  <span className="wl-panel-num" aria-hidden="true">
-                    {f.num}
-                  </span>
-                  <div className="wl-panel-body">
-                    <h3 className="wl-panel-title">{f.title}</h3>
-                    <p className="wl-panel-text">{f.text}</p>
-                    <ul className="wl-tags">
-                      {f.tags.map((t) => (
-                        <li key={t}>{t}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-
-          <div className="wl-hs-bar container" aria-hidden="true">
-            <span>
-              <i ref={hsBar} />
-            </span>
+          <div className="vk-jr-list">
+            {FEATURES.map((f, i) => (
+              <article
+                key={f.key}
+                id={`vk-f-${i}`}
+                data-i={i}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                className={`vk-feat${i === active ? " on" : ""}`}
+              >
+                <h3>{f.title}</h3>
+                <p>{f.text}</p>
+                <ul className="vk-tags">
+                  {f.tags.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
       {/* ---------- MENTOR ---------- */}
-      <section id="mentor" className="wl-dark">
-        <div className="container wl-dark-in">
-          <Reveal className="wl-dark-copy">
-            <p className="kicker">Personal guidance</p>
-            <Split text="Guidance from someone who has been through it." className="wl-h2" />
-            <p className="wl-dark-text">
-              Beyond automated predictions, our human-assisted option entry is supported by Jayanth D.N., a KCET
-              student who understands the admission process first-hand.
+      <section id="mentor" className="vk-band">
+        <span className="vk-band-wm" lang="kn" aria-hidden="true">
+          ಮಾರ್ಗದರ್ಶಕ
+        </span>
+        <div className="vk-wrap vk-band-in">
+          <Reveal className="vk-band-copy">
+            <Split text="Guidance from someone who has been through it." className="vk-h2" />
+            <p className="vk-band-text">
+              Beyond automated predictions, our human-assisted option entry is supported by Jayanth D.N., a KCET student
+              who understands the admission process first-hand.
             </p>
           </Reveal>
-          <Reveal className="wl-dark-stat" delay={150}>
-            <span className="wl-dark-num">
-              ~<CountUp to={6000} duration={2000} />
+          <Reveal className="vk-band-stat" delay={150}>
+            <span className="vk-band-num">
+              ~<CountUp to={6000} duration={2200} />
             </span>
-            <span className="wl-dark-label">KCET rank secured by our mentor</span>
+            <span className="vk-band-label">KCET rank secured by our mentor</span>
           </Reveal>
         </div>
       </section>
 
       {/* ---------- PRICING ---------- */}
-      <section id="pricing" className="wl-section container">
-        <div className="wl-cols">
-          <Reveal className="wl-head wl-cols-head">
-            <p className="kicker">Simple pricing</p>
-            <Split text="Build your plan. See exactly what you pay." className="wl-h2" />
-            <p className="wl-sub">
+      <section id="pricing" className="vk-sec vk-wrap">
+        <div className="vk-cols">
+          <Reveal className="vk-head">
+            <Split text="Build your plan. See exactly what you pay." className="vk-h2" />
+            <p className="vk-sub">
               We don't run ads. The charge only covers servers, cloud infrastructure, data and AI services.
             </p>
           </Reveal>
@@ -1018,12 +789,11 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- FAQ ---------- */}
-      <section id="faq" className="wl-section container">
-        <div className="wl-cols">
-          <Reveal className="wl-head wl-cols-head">
-            <p className="kicker">Straight answers</p>
-            <Split text="What we promise, and what we don't." className="wl-h2" />
-            <p className="wl-sub">
+      <section id="faq" className="vk-sec vk-wrap">
+        <div className="vk-cols">
+          <Reveal className="vk-head">
+            <Split text="What we promise, and what we don't." className="vk-h2" />
+            <p className="vk-sub">
               We can't promise a perfect result. We can promise to make the process easier to understand.
             </p>
           </Reveal>
@@ -1034,83 +804,65 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- TEAM ---------- */}
-      <section id="team" className="wl-section container">
-        <Reveal className="wl-head">
-          <p className="kicker">Built by students, for students</p>
-          <Split text="Two students. Six months. One goal." className="wl-h2" />
+      <section id="team" className="vk-sec vk-wrap">
+        <Reveal className="vk-head">
+          <Split text="Two students. Six months. One goal." className="vk-h2" />
         </Reveal>
-        <div className="wl-people">
-          <Tilt className="wl-person">
-            <span className="wl-avatar">S</span>
+        <div className="vk-people">
+          <Reveal className="vk-person">
+            <span className="vk-person-l" aria-hidden="true">
+              S
+            </span>
             <h3>G S Samartha</h3>
             <p>Developer</p>
             <small>Computer Science student, Bengaluru</small>
-          </Tilt>
-          <Tilt className="wl-person" delay={120}>
-            <span className="wl-avatar">J</span>
+          </Reveal>
+          <Reveal className="vk-person" delay={140}>
+            <span className="vk-person-l" aria-hidden="true">
+              J
+            </span>
             <h3>Jayanth D.N.</h3>
-            <p>Developer · KCET Mentor</p>
+            <p>Developer and KCET Mentor</p>
             <small>Computer Science student, Bengaluru</small>
-          </Tilt>
+          </Reveal>
         </div>
       </section>
 
       {/* ---------- FINAL CTA ---------- */}
-      <section className="wl-final container" ref={finalRef}>
-        <Split as="h2" text="Ready to plan your college?" className="wl-final-title" />
-        <Reveal className="wl-cta wl-cta-center" delay={120}>
-          <SignInButton onSignIn={onSignIn} busy={busy} />
+      <section className="vk-final vk-wrap" ref={finalRef}>
+        <Split text="Ready to plan your college?" className="vk-final-title" />
+        <Reveal className="vk-cta" delay={120}>
+          <SignInButton onSignIn={onSignIn} busy={busy} tone="sun" />
         </Reveal>
       </section>
 
       {/* ---------- FLOATING CTA ---------- */}
-      <div className={`wl-float${showFloat ? " show" : ""}`} aria-hidden={!showFloat}>
-        <button type="button" className="wl-float-btn" onClick={onSignIn} disabled={busy} tabIndex={showFloat ? 0 : -1}>
-          <span className="btn-g" aria-hidden="true">
-            {busy ? <span className="spinner" /> : "G"}
-          </span>
-          <span>{busy ? "Redirecting" : "Continue with Google"}</span>
+      <div className={`vk-float${showFloat ? " show" : ""}`} aria-hidden={!showFloat}>
+        <button type="button" className="vk-float-btn" onClick={onSignIn} disabled={busy} tabIndex={showFloat ? 0 : -1}>
+          {busy ? "Redirecting to Google" : "Continue with Google"}
         </button>
       </div>
 
       {/* ---------- FOOTER ---------- */}
-      <footer className="wl-foot">
-        <div className="container wl-foot-hero">
-          <Reveal>
-            <p className="wl-foot-kn">ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.</p>
-            <p className="wl-foot-kn-en">A small help from us, for your future.</p>
-          </Reveal>
-          <Reveal delay={120} className="wl-foot-cta">
-            <SignInButton onSignIn={onSignIn} busy={busy} light />
-          </Reveal>
+      <footer className="vk-foot">
+        <div className="vk-wrap vk-foot-hero">
+          <p className="vk-foot-kn" lang="kn">
+            ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
+          </p>
+          <p className="vk-foot-en">A small help from us, for your future.</p>
         </div>
 
-        <div className="wl-cities" aria-hidden="true">
-          <div className="wl-cities-track">
-            {[...CITIES, ...CITIES].map(([kn, en], i) => (
-              <span className="wl-city" key={i}>
-                <b>{kn}</b>
-                <em>{en}</em>
-                <i />
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="container wl-foot-main">
-          <div className="wl-foot-brand">
-            <span className="wordmark wordmark-lg">
-              vknow<span className="wordmark-dot" />
+        <div className="vk-wrap vk-foot-main">
+          <div className="vk-foot-brand">
+            <span className="vk-mark vk-mark--lg">
+              vknow<span className="vk-dot" />
             </span>
-            <p className="wl-foot-tag">Turning KCET confusion into campus confidence.</p>
-            <span className="wl-loc">
-              <i />
-              Bengaluru, Karnataka
-            </span>
+            <p>Turning KCET confusion into campus confidence.</p>
+            <span className="vk-loc">Bengaluru, Karnataka</span>
           </div>
 
           {FOOT_COLS.map(([title, links]) => (
-            <nav key={title} className="wl-foot-col" aria-label={title}>
+            <nav key={title} className="vk-foot-col" aria-label={title}>
               <h4>{title}</h4>
               {links.map(([label, target]) => (
                 <button key={label} type="button" onClick={() => goTo(target)}>
@@ -1120,7 +872,7 @@ export default function Login({ onSignIn, busy, error }) {
             </nav>
           ))}
 
-          <div className="wl-foot-col">
+          <div className="vk-foot-col">
             <h4>Our promise</h4>
             <p>No ads. Just student support.</p>
             <p>No subscriptions or hidden charges.</p>
@@ -1128,18 +880,18 @@ export default function Login({ onSignIn, busy, error }) {
           </div>
         </div>
 
-        <div className="container wl-foot-bar">
+        <GiantWord />
+
+        <div className="vk-wrap vk-foot-bar">
           <p>
-            © {new Date().getFullYear()} VKnow Mentors · Developed by <strong>G S Samartha</strong> and{" "}
-            <strong>Jayanth D.N.</strong>
+            © {new Date().getFullYear()} VKnow Mentors. Designed and Developed by <strong>Jayanth Dn</strong> and{" "}
+            <strong>Samartha Gs</strong>
           </p>
-          <p className="wl-made">
-            Made with <span className="wl-heart" aria-label="love">♥</span> in Bengaluru · ಬೆಂಗಳೂರಿನಲ್ಲಿ
-            ಪ್ರೀತಿಯಿಂದ ಅಭಿವೃದ್ಧಿಪಡಿಸಲಾಗಿದೆ
+          <p>
+            Made with <span className="vk-heart" aria-label="love">♥</span> in Bengaluru,{" "}
+            <span lang="kn">ಬೆಂಗಳೂರಿನಲ್ಲಿ ಪ್ರೀತಿಯಿಂದ ಅಭಿವೃದ್ಧಿಪಡಿಸಲಾಗಿದೆ</span>
           </p>
         </div>
-
-        <GiantWord />
       </footer>
     </div>
   );
