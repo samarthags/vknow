@@ -1,4 +1,3 @@
-import { FaChartLine, FaCalculator, FaUniversity, FaListOl, FaBookOpen } from "react-icons/fa";
 import PredictRank from "./pages/PredictRank";
 import PredictMarks from "./pages/PredictMarks";
 import CollegePredictor from "./pages/CollegePredictor";
@@ -10,8 +9,7 @@ export const TOOLS = [
     id: "rank",
     nav: "Rank",
     title: "Predict Rank",
-    desc: "Enter your KCET and PUC marks, get a rank range.",
-    icon: FaChartLine,
+    desc: "Your KCET and PUC marks, turned into a rank range.",
     page: PredictRank,
     live: true,
   },
@@ -19,8 +17,7 @@ export const TOOLS = [
     id: "marks",
     nav: "Marks",
     title: "Predict Marks",
-    desc: "Pick a target rank, see the KCET marks you need.",
-    icon: FaCalculator,
+    desc: "Pick a target rank, see the KCET marks it takes.",
     page: PredictMarks,
     live: true,
   },
@@ -29,7 +26,6 @@ export const TOOLS = [
     nav: "Colleges",
     title: "College Predictor",
     desc: "See which colleges your rank can reach.",
-    icon: FaUniversity,
     page: CollegePredictor,
     live: false,
   },
@@ -38,7 +34,6 @@ export const TOOLS = [
     nav: "Options",
     title: "Option Entry",
     desc: "Build and order your college list.",
-    icon: FaListOl,
     page: OptionEntry,
     live: false,
   },
@@ -47,7 +42,6 @@ export const TOOLS = [
     nav: "Guide",
     title: "Counselling Guide",
     desc: "Every KEA step, explained simply.",
-    icon: FaBookOpen,
     page: CounsellingGuide,
     live: false,
   },
