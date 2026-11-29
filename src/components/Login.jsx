@@ -1081,41 +1081,53 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- TEAM ---------- */}
-      <section id="team" className="vk-sec vk-wrap">
-        <Reveal className="vk-team-head">
-          <p className="vk-label">Built by students, for students</p>
-          <Split text="VKnow Mentors isn’t a large corporate project." className="vk-h2" />
-          <p className="vk-lead">
-            It’s a student-led initiative built by people who have experienced the same KCET difficulties as the students we
-            want to help.
-          </p>
-        </Reveal>
+     
+<section id="team" className="vk-sec vk-wrap">
+  <Reveal className="vk-team-head">
+    <p className="vk-label">Built by students, for students</p>
+    <Split
+      text="VKnow Mentors isn’t a large corporate project."
+      className="vk-h2"
+    />
+    <p className="vk-lead">
+      It’s a student-led initiative built by people who have
+      experienced the same KCET difficulties as the students
+      we want to help.
+    </p>
+  </Reveal>
 
-        <div className="vk-people">
-          <Reveal className="vk-person" data-cursor>
-            <span className="vk-person-l" aria-hidden="true">
-              S
-            </span>
-            <h3>G S Samartha</h3>
-            <p className="vk-person-role">Developer and Co-founder</p>
-            <p>Computer Science student, Bengaluru.</p>
-          </Reveal>
-          <Reveal className="vk-person" delay={140} data-cursor>
-            <span className="vk-person-l" aria-hidden="true">
-              J
-            </span>
-            <h3>Jayanth D.N.</h3>
-            <p className="vk-person-role">Co-founder and KCET Mentor</p>
-            <p>Computer Science student, Bengaluru. Secured approximately 6,000 rank in KCET.</p>
-          </Reveal>
-        </div>
-        <Reveal>
-          <p className="vk-team-note">
-            The platform has been developed by G S Samartha, with Jayanth D.N. contributing his KCET experience and student
-            guidance.
-          </p>
-        </Reveal>
-      </section>
+  <div className="vk-people">
+    <Reveal className="vk-person" data-cursor>
+      <span className="vk-person-l" aria-hidden="true">
+        S
+      </span>
+      <h3>G S Samartha</h3>
+      <p className="vk-person-role">Full Stack Developer</p>
+      <p>Computer Science student, Bengaluru.</p>
+    </Reveal>
+
+    <Reveal className="vk-person" delay={140} data-cursor>
+      <span className="vk-person-l" aria-hidden="true">
+        J
+      </span>
+      <h3>Jayanth D.N.</h3>
+      <p className="vk-person-role">Developer & KCET Mentor</p>
+      <p>
+        Computer Science student, Bengaluru. Secured
+        approximately 6,000 rank in KCET.
+      </p>
+    </Reveal>
+  </div>
+
+  <Reveal>
+    <p className="vk-team-note">
+      VKnow Mentors is built by G S Samartha, handling full-stack
+      development, and Jayanth D.N., contributing to development
+      and sharing his KCET experience through student mentorship.
+    </p>
+  </Reveal>
+</section>
+
 
       {/* ---------- FAQ ---------- */}
       <section id="faq" className="vk-sec vk-sec--alt">
