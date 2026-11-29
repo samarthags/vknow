@@ -74,10 +74,7 @@ html { scroll-behavior: smooth; }
 /* ---------- hero ---------- */
 .vk-hero { display: flex; align-items: center; min-height: 100vh; min-height: 100svh; }
 .vk-hero-in { display: flex; flex-direction: column; align-items: center; padding-block: 80px 40px; text-align: center; }
-.vk-word { position: relative; display: grid; place-items: center; width: 100%; margin: 0 0 28px; font-family: var(--display); font-weight: 800; font-size: clamp(4.6rem, 25vw, 13rem); line-height: 1; letter-spacing: -0.06em; }
-.vk-word span { grid-area: 1 / 1; opacity: 0; transition: opacity 0.7s ease; }
-.vk-word span.on { opacity: 1; }
-.vk-word-kn { font-size: 0.78em; letter-spacing: -0.02em; font-weight: 800; }
+.vk-word { position: relative; display: grid; min-height: 1.15em; place-items: center; width: 100%; margin: 0 0 28px; font-family: var(--display); font-weight: 800; font-size: clamp(4.6rem, 25vw, 13rem); line-height: 1; letter-spacing: -0.06em; }
 .vk-sub { max-width: 44ch; margin-bottom: 30px; color: var(--mute); font-size: clamp(1rem, 2.6vw, 1.15rem); text-wrap: pretty; }
 .vk-notice { max-width: 46ch; margin-top: 18px; font-size: 0.88rem; color: var(--mute); }
 .vk-notice--error { color: var(--ink); font-weight: 700; }
@@ -197,4 +194,61 @@ button.vk-row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .vk * { transition-duration: 0.001ms !important; }
+}
+
+/* ---------- motion ---------- */
+@keyframes vk-up { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes vk-word { from { opacity: 0; transform: translateY(35%) scale(0.96); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes vk-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+
+.vk-word-in { grid-area: 1 / 1; display: block; animation: vk-word 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.vk-word-kn { font-size: 0.78em; letter-spacing: -0.02em; }
+
+/* hero entrance, one element after another */
+.vk-hero-in > * { animation: vk-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.vk-hero-in > :nth-child(1) { animation-delay: 0.05s; }
+.vk-hero-in > :nth-child(2) { animation-delay: 0.2s; }
+.vk-hero-in > :nth-child(3) { animation-delay: 0.32s; }
+.vk-hero-in > :nth-child(4) { animation-delay: 0.44s; }
+.vk-hero-in > :nth-child(5) { animation-delay: 0.56s; }
+.vk-hero { position: relative; }
+.vk-scroll { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); width: 44px; height: 44px; margin-left: -22px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 50%; font-size: 0.9rem; animation: vk-nudge 2s ease-in-out infinite; }
+.vk-scroll:hover { border-color: var(--ink); }
+
+/* scroll reveal */
+.vk-rv { opacity: 0; transform: translateY(24px); transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.vk-rv.in { opacity: 1; transform: none; }
+
+/* menu links stagger in */
+.vk-menu-links button { opacity: 0; transform: translateY(26px); transition: opacity 0.4s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.vk-menu.open .vk-menu-links button { opacity: 1; transform: none; }
+.vk-menu.open .vk-menu-links button:nth-child(1) { transition-delay: 0.10s; }
+.vk-menu.open .vk-menu-links button:nth-child(2) { transition-delay: 0.15s; }
+.vk-menu.open .vk-menu-links button:nth-child(3) { transition-delay: 0.20s; }
+.vk-menu.open .vk-menu-links button:nth-child(4) { transition-delay: 0.25s; }
+.vk-menu.open .vk-menu-links button:nth-child(5) { transition-delay: 0.30s; }
+.vk-menu.open .vk-menu-links button:nth-child(6) { transition-delay: 0.35s; }
+.vk-menu.open .vk-menu-links button:nth-child(7) { transition-delay: 0.40s; }
+.vk-menu-links button:hover { opacity: 0.6 !important; }
+
+/* faq opens smoothly */
+.vk-faq-a { display: grid; grid-template-rows: 0fr; padding: 0; transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.vk-faq-a > div { overflow: hidden; }
+.vk-faq-a p { padding-bottom: 22px; opacity: 0; transition: opacity 0.35s ease; }
+.vk-faq-a.open { grid-template-rows: 1fr; }
+.vk-faq-a.open p { opacity: 1; transition-delay: 0.12s; }
+.vk-faq-q i { transition: transform 0.35s ease; }
+
+/* small hover details (mouse only) */
+@media (hover: hover) {
+  .vk-tool h3, .vk-journey h3, .vk-people h3 { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .vk-tool:hover h3, .vk-journey li:hover h3, .vk-people > div:hover h3 { transform: translateX(8px); }
+  button.vk-row:hover .vk-row-t b { text-decoration: underline; text-underline-offset: 4px; }
+  .vk-foot-col button { transition: color 0.2s ease, transform 0.3s ease; }
+  .vk-foot-col button:hover { color: var(--ink); transform: translateX(5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vk * { animation: none !important; }
+  .vk-rv { opacity: 1; transform: none; }
 }
