@@ -170,6 +170,21 @@ const NAV = [
   ["Team", "team"],
 ];
 
+const TABS = [
+  ["marks", "Marks"],
+  ["rank", "Rank"],
+  ["option", "Option"],
+  ["scholar", "Scholarship"],
+];
+const ORDER = TABS.map(([id]) => id);
+
+const HERO = {
+  marks: { h: ["Know your marks.", "Before the result."], p: "Upload your papers, match the official KEA answer key and see your subject-wise marks." },
+  rank: { h: ["Know your rank.", "Plan smarter."], p: "A realistic rank estimate built on 1,35,000+ student records. Free." },
+  option: { h: ["Choose colleges.", "Not blindly."], p: "Cutoff-based college and branch analysis, with guidance from a mentor who secured ~6,000 rank." },
+  scholar: { h: ["Find the help.", "Keep going."], p: "Discover scholarships that can support your education." },
+};
+
 const TICKER = [
   "Real student data",
   "Free rank prediction",
@@ -290,14 +305,87 @@ const FAQ = [
 ];
 
 /* ============ pieces ============ */
-function GoogleButton({ onSignIn, busy, tone = "ink" }) {
+function Cta({ onSignIn, busy, label = "Get started", tone = "ink" }) {
   return (
-    <button type="button" className={`vk-btn vk-btn--${tone}`} onClick={onSignIn} disabled={busy} aria-label="Continue with Google">
-      <span>Continue with</span>
+    <button type="button" className={`vk-btn vk-btn--${tone}`} onClick={onSignIn} disabled={busy}>
+      <span>{label}</span>
       <span className="vk-g">
-        <i className="fa-brands fa-google" aria-hidden="true" />
+        <i className="fa-solid fa-arrow-right" aria-hidden="true" />
       </span>
     </button>
+  );
+}
+
+/* four-way switch: Marks / Rank / Option / Scholarship */
+function Switch({ value, onChange, grid = false }) {
+  const i = Math.max(0, ORDER.indexOf(value));
+  return (
+    <div className={`vk-switch${grid ? " vk-switch--grid" : ""}`} role="tablist" style={{ "--i": i }}>
+      {!grid && <span className="vk-switch-thumb" aria-hidden="true" />}
+      {TABS.map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={id === value} className={id === value ? "on" : ""} onClick={() => onChange(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GoogleG() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
+      <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
+      <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
+      <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" />
+    </svg>
+  );
+}
+
+/* every login click opens this bottom sheet */
+function LoginSheet({ open, onClose, onSignIn, busy }) {
+  const [dy, setDy] = useState(0);
+  const startY = useRef(null);
+  useEffect(() => {
+    if (!open) setDy(0);
+  }, [open]);
+  const down = (e) => {
+    startY.current = e.touches[0].clientY;
+  };
+  const move = (e) => {
+    if (startY.current !== null) setDy(Math.max(0, e.touches[0].clientY - startY.current));
+  };
+  const up = () => {
+    if (dy > 90) onClose();
+    else setDy(0);
+    startY.current = null;
+  };
+  return (
+    <div
+      className={`vk-sheet${open ? " open" : ""}${dy ? " drag" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Log in"
+      aria-hidden={!open}
+      style={{ "--dy": `${dy}px` }}
+    >
+      <div className="vk-sheet-grab" onTouchStart={down} onTouchMove={move} onTouchEnd={up}>
+        <span />
+      </div>
+      <button type="button" className="vk-sheet-x" aria-label="Close" onClick={onClose} tabIndex={open ? 0 : -1}>
+        <i className="fa-solid fa-xmark" aria-hidden="true" />
+      </button>
+      <span className="vk-sheet-ic">
+        <i className="fa-solid fa-graduation-cap" aria-hidden="true" />
+      </span>
+      <h3>Welcome to VKnow</h3>
+      <p>One tap and you’re in — no forms, no fuss.</p>
+      <button type="button" className="vk-gbtn" onClick={onSignIn} disabled={busy} tabIndex={open ? 0 : -1}>
+        <GoogleG />
+        <span>Continue with Google</span>
+      </button>
+      <small>Rank prediction is free. Designed &amp; Developed in Bengaluru</small>
+    </div>
   );
 }
 
@@ -375,7 +463,7 @@ function Pricing({ onSignIn, busy }) {
         <span>Total</span>
         <strong>{total ? `₹${total.toLocaleString("en-IN")}` : "Free"}</strong>
       </div>
-      <GoogleButton onSignIn={onSignIn} busy={busy} />
+      <Cta onSignIn={onSignIn} busy={busy} />
       <p className="vk-fine">No subscriptions or hidden charges.</p>
     </div>
   );
@@ -437,6 +525,9 @@ function Tool({ tool, index }) {
 export default function Login({ onSignIn, busy, error }) {
   const [intro, setIntro] = useState(true);
   const [menu, setMenu] = useState(false);
+  const [tab, setTab] = useState("marks");
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [backTop, setBackTop] = useState(false);
   const [jActive, setJActive] = useState(-1);
   const ready = !intro;
 
@@ -449,11 +540,11 @@ export default function Login({ onSignIn, busy, error }) {
   /* lock scroll while the intro or menu is up */
   useEffect(() => {
     const prev = document.body.style.overflow;
-    if (intro || menu) document.body.style.overflow = "hidden";
+    if (intro || menu || loginOpen) document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [intro, menu]);
+  }, [intro, menu, loginOpen]);
 
   /* thin reading-progress bar */
   useEffect(() => {
@@ -462,6 +553,7 @@ export default function Login({ onSignIn, busy, error }) {
       raf = 0;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       if (barRef.current) barRef.current.style.transform = `scaleX(${clamp(max > 0 ? window.scrollY / max : 0, 0, 1)})`;
+      setBackTop(window.scrollY > 700);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -474,6 +566,18 @@ export default function Login({ onSignIn, busy, error }) {
       window.removeEventListener("resize", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
+  }, []);
+
+  /* Esc closes the drawer and the login sheet */
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setMenu(false);
+        setLoginOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   /* scroll reveal: blocks fade up as they enter the screen */
@@ -519,6 +623,16 @@ export default function Login({ onSignIn, busy, error }) {
     window.setTimeout(() => goTo(id), menu ? 300 : 0);
   };
 
+  const openLogin = () => {
+    setMenu(false);
+    setLoginOpen(true);
+  };
+  const closeAll = () => {
+    setMenu(false);
+    setLoginOpen(false);
+  };
+  const scrollTop = () => window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" });
+
   let wi = 0;
 
   return (
@@ -529,41 +643,85 @@ export default function Login({ onSignIn, busy, error }) {
         <span ref={barRef} />
       </div>
 
-      <button type="button" className={`vk-burger${menu ? " active" : ""}`} aria-label="Menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
-        <span />
-        <span />
-      </button>
+      <div className={`vk-scrim${menu || loginOpen ? " open" : ""}`} onClick={closeAll} aria-hidden="true" />
 
-      <div className={`vk-menu${menu ? " open" : ""}`} aria-hidden={!menu}>
-        <nav className="vk-menu-links">
+      {/* ---------- HEADER ---------- */}
+      <header className="vk-top">
+        <div className="vk-top-in">
+          <a
+            href="#top"
+            className="vk-logo"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollTop();
+            }}
+          >
+            VKnow
+          </a>
+          <div className="vk-top-actions">
+            <button type="button" className="vk-hbtn vk-hbtn--dark" aria-label="Log in" onClick={openLogin}>
+              <i className="fa-regular fa-user" aria-hidden="true" />
+            </button>
+            <button type="button" className="vk-hbtn" aria-label="Menu" onClick={() => setMenu(true)}>
+              <span className="vk-bars" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ---------- DRAWER ---------- */}
+      <aside className={`vk-drawer${menu ? " open" : ""}`} aria-hidden={!menu}>
+        <button type="button" className="vk-drawer-x" aria-label="Close menu" onClick={() => setMenu(false)} tabIndex={menu ? 0 : -1}>
+          <i className="fa-solid fa-xmark" aria-hidden="true" />
+        </button>
+        <Switch
+          grid
+          value={tab}
+          onChange={(t) => {
+            setTab(t);
+            go("features");
+          }}
+        />
+        <nav>
           {NAV.map(([label, id]) => (
             <button key={id} type="button" tabIndex={menu ? 0 : -1} onClick={() => go(id)}>
               {label}
             </button>
           ))}
         </nav>
-        <GoogleButton
-          tone="light"
-          busy={busy}
-          onSignIn={() => {
-            setMenu(false);
-            onSignIn();
-          }}
-        />
-        <p className="vk-menu-kn" lang="kn">
-          ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
-        </p>
-      </div>
+        <button type="button" className="vk-drawer-login" onClick={openLogin} tabIndex={menu ? 0 : -1}>
+          Log in
+        </button>
+      </aside>
+
+      <LoginSheet open={loginOpen} onClose={() => setLoginOpen(false)} onSignIn={onSignIn} busy={busy} />
+
+      <button type="button" className={`vk-top-btn${backTop ? " show" : ""}`} onClick={scrollTop} aria-label="Back to top">
+        <i className="fa-solid fa-arrow-up" aria-hidden="true" />
+      </button>
 
       {/* ---------- HERO ---------- */}
-      <header className="vk-hero" id="top">
+      <section className="vk-hero" id="top">
         <div className="vk-wrap vk-hero-in">
+          <Switch value={tab} onChange={setTab} />
           <Wordmark />
-          <p className="vk-sub">
-            A complete KCET guidance platform with rank prediction, marks analysis, option entry and scholarships, built by
-            two students who lived through the same confusion.
-          </p>
-          <GoogleButton onSignIn={onSignIn} busy={busy} />
+          <div className="vk-hero-copy">
+            <span className="vk-pill">A startup by students</span>
+            <h2 className="vk-hero-h" key={tab}>
+              {HERO[tab].h.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+            </h2>
+            <p className="vk-sub" key={`${tab}-p`}>
+              {HERO[tab].p}
+            </p>
+            <div className="vk-hero-cta">
+              <Cta onSignIn={openLogin} busy={busy} />
+              <button type="button" className="vk-btn vk-btn--line" onClick={openLogin}>
+                Log in
+              </button>
+            </div>
+          </div>
 
           {!isConfigured && (
             <p className="vk-notice" role="status">
@@ -600,7 +758,7 @@ export default function Login({ onSignIn, busy, error }) {
         <button type="button" className="vk-scroll" aria-label="Scroll down" onClick={() => goTo("about")}>
           <i className="fa-solid fa-arrow-down" aria-hidden="true" />
         </button>
-      </header>
+      </section>
 
       {/* ---------- TICKER ---------- */}
       <div className="vk-ticker" aria-hidden="true">
@@ -642,10 +800,11 @@ export default function Login({ onSignIn, busy, error }) {
       <section id="features" className="vk-sec vk-wrap">
         <p className="vk-eyebrow">The platform</p>
         <Split text="Four tools. One honest place to start." className="vk-h2" />
-        <div className="vk-tools">
-          {TOOLS.map((t, i) => (
-            <Tool key={t.id} tool={t} index={i} />
-          ))}
+        <div className="vk-feat-switch">
+          <Switch value={tab} onChange={setTab} />
+        </div>
+        <div className="vk-tools" key={tab}>
+          <Tool tool={TOOLS.find((t) => t.id === tab)} index={ORDER.indexOf(tab)} />
         </div>
       </section>
 
@@ -722,7 +881,7 @@ export default function Login({ onSignIn, busy, error }) {
               its services affordable for students.
             </p>
           </div>
-          <Pricing onSignIn={onSignIn} busy={busy} />
+          <Pricing onSignIn={openLogin} busy={busy} />
         </div>
       </section>
 
@@ -834,7 +993,7 @@ export default function Login({ onSignIn, busy, error }) {
         <p className="vk-final-kn" lang="kn">
           ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
         </p>
-        <GoogleButton onSignIn={onSignIn} busy={busy} />
+        <Cta onSignIn={openLogin} busy={busy} />
       </section>
 
       {/* ---------- FOOTER ---------- */}
