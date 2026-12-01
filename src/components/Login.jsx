@@ -110,6 +110,16 @@ function CountUp({ to, suffix = "", duration = 1800, play = true }) {
   );
 }
 
+/* counts up when it scrolls into view */
+function Num({ to, suffix = "", duration = 1800 }) {
+  const [ref, inView] = useInView(0.5);
+  return (
+    <span ref={ref}>
+      <CountUp to={to} suffix={suffix} duration={duration} play={inView} />
+    </span>
+  );
+}
+
 /* short intro: wordmark rises, counter fills, curtain lifts */
 function Intro({ onDone }) {
   const [count, setCount] = useState(0);
@@ -161,21 +171,22 @@ function Intro({ onDone }) {
 }
 
 const NAV = [
-  ["About", "about"],
-  ["Platform", "features"],
-  ["Mentor", "mentor"],
-  ["Pricing", "pricing"],
-  ["Journey", "journey"],
-  ["FAQ", "faq"],
-  ["Team", "team"],
+  ["About", "about", "fa-circle-info"],
+  ["Platform", "features", "fa-layer-group"],
+  ["Mentor", "mentor", "fa-user-graduate"],
+  ["Pricing", "pricing", "fa-tag"],
+  ["Journey", "journey", "fa-route"],
+  ["FAQ", "faq", "fa-circle-question"],
+  ["Team", "team", "fa-users"],
 ];
 
 const TABS = [
-  ["marks", "Marks"],
-  ["rank", "Rank"],
-  ["option", "Option"],
-  ["scholar", "Scholarship"],
+  ["marks", "Marks", "fa-file-circle-check"],
+  ["rank", "Rank", "fa-chart-line"],
+  ["option", "Option", "fa-list-check"],
+  ["scholar", "Scholarship", "fa-graduation-cap"],
 ];
+const ICON = Object.fromEntries(TABS.map(([id, , ic]) => [id, ic]));
 const ORDER = TABS.map(([id]) => id);
 
 const HERO = {
@@ -305,12 +316,12 @@ const FAQ = [
 ];
 
 /* ============ pieces ============ */
-function Cta({ onSignIn, busy, label = "Get started", tone = "ink" }) {
+function Cta({ onSignIn, busy, label = "Log in", tone = "ink" }) {
   return (
     <button type="button" className={`vk-btn vk-btn--${tone}`} onClick={onSignIn} disabled={busy}>
       <span>{label}</span>
       <span className="vk-g">
-        <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+        <i className="fa-regular fa-user" aria-hidden="true" />
       </span>
     </button>
   );
@@ -330,7 +341,7 @@ function Switch({ value, onChange, grid = false }) {
   return (
     <div className={`vk-switch${grid ? " vk-switch--grid" : ""}`} role="tablist" style={{ "--i": i }} onKeyDown={onKey}>
       {!grid && <span className="vk-switch-thumb" aria-hidden="true" />}
-      {TABS.map(([id, label]) => (
+      {TABS.map(([id, label, ic]) => (
         <button
           key={id}
           data-id={id}
@@ -341,7 +352,8 @@ function Switch({ value, onChange, grid = false }) {
           className={id === value ? "on" : ""}
           onClick={() => onChange(id)}
         >
-          {label}
+          <i className={`fa-solid ${ic}`} aria-hidden="true" />
+          <span>{label}</span>
         </button>
       ))}
     </div>
@@ -511,7 +523,7 @@ function Pricing({ onSignIn, busy }) {
         <span>Total</span>
         <strong>{total ? `₹${total.toLocaleString("en-IN")}` : "Free"}</strong>
       </div>
-      <Cta onSignIn={onSignIn} busy={busy} />
+      <Cta onSignIn={onSignIn} busy={busy} label="Log in to continue" />
       <p className="vk-fine">No subscriptions or hidden charges.</p>
     </div>
   );
@@ -521,7 +533,10 @@ function Tool({ tool, index }) {
   return (
     <article className="vk-tool" id={`vk-t-${tool.id}`}>
       <header>
-        <span className="vk-tool-n">0{index + 1}</span>
+        <span className="vk-tool-n">
+          <i className={`fa-solid ${ICON[tool.id]}`} aria-hidden="true" />
+          0{index + 1}
+        </span>
         <h3>
           {tool.name}
           {tool.free && <em className="vk-free">Free</em>}
@@ -536,7 +551,9 @@ function Tool({ tool, index }) {
           <ul className="vk-counts">
             {tool.counts.map(([n, l]) => (
               <li key={l}>
-                <b>{n}</b>
+                <b>
+                  <Num to={parseInt(n.replace(/\D/g, ""), 10)} suffix="+" />
+                </b>
                 <span>{l}</span>
               </li>
             ))}
@@ -752,8 +769,9 @@ export default function Login({ onSignIn, busy, error }) {
           }}
         />
         <nav>
-          {NAV.map(([label, id]) => (
+          {NAV.map(([label, id, ic]) => (
             <button key={id} type="button" className={activeId === id ? "on" : ""} tabIndex={menu ? 0 : -1} onClick={() => go(id)}>
+              <i className={`fa-solid ${ic}`} aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -800,9 +818,6 @@ export default function Login({ onSignIn, busy, error }) {
             </p>
             <div className="vk-hero-cta">
               <Cta onSignIn={openLogin} busy={busy} />
-              <button type="button" className="vk-btn vk-btn--line" onClick={openLogin}>
-                Log in
-              </button>
             </div>
           </div>
 
@@ -821,18 +836,21 @@ export default function Login({ onSignIn, busy, error }) {
 
           <ul className="vk-stats">
             <li>
+              <i className="fa-solid fa-database" aria-hidden="true" />
               <b>
                 <CountUp to={135000} suffix="+" duration={2000} play={ready} />
               </b>
               <span>student records</span>
             </li>
             <li>
+              <i className="fa-solid fa-circle-check" aria-hidden="true" />
               <b>
                 <CountUp to={100} suffix="+" play={ready} />
               </b>
               <span>samples checked</span>
             </li>
             <li>
+              <i className="fa-solid fa-gift" aria-hidden="true" />
               <b>Free</b>
               <span>rank prediction</span>
             </li>
@@ -909,7 +927,9 @@ export default function Login({ onSignIn, busy, error }) {
               the available choices.
             </p>
             <p className="vk-stat">
-              <b>~6,000</b>
+              <b>
+                ~<Num to={6000} duration={2200} />
+              </b>
               <span>KCET rank secured by our mentor</span>
             </p>
           </div>
@@ -1040,11 +1060,13 @@ export default function Login({ onSignIn, busy, error }) {
         </p>
         <div className="vk-people">
           <div>
+            <i className="fa-solid fa-code vk-pi" aria-hidden="true" />
             <h3>G S Samartha</h3>
             <b>Full Stack Developer</b>
             <p>Computer Science student, Bengaluru.</p>
           </div>
           <div>
+            <i className="fa-solid fa-user-graduate vk-pi" aria-hidden="true" />
             <h3>Jayanth D.N.</h3>
             <b>Developer &amp; KCET Mentor</b>
             <p>Computer Science student, Bengaluru. Secured approximately 6,000 rank in KCET.</p>
@@ -1107,10 +1129,18 @@ export default function Login({ onSignIn, busy, error }) {
             </div>
             <div className="vk-foot-col">
               <h4>Our promise</h4>
-              <p>No ads. Just student support.</p>
-              <p>Rank prediction is free.</p>
-              <p>No subscriptions or hidden charges.</p>
-              <p>No promise of admission, just better information.</p>
+              <p>
+                <i className="fa-solid fa-ban" aria-hidden="true" /> No ads. Just student support.
+              </p>
+              <p>
+                <i className="fa-solid fa-gift" aria-hidden="true" /> Rank prediction is free.
+              </p>
+              <p>
+                <i className="fa-solid fa-receipt" aria-hidden="true" /> No subscriptions or hidden charges.
+              </p>
+              <p>
+                <i className="fa-solid fa-scale-balanced" aria-hidden="true" /> No promise of admission, just better information.
+              </p>
             </div>
           </div>
         </div>
