@@ -316,14 +316,31 @@ function Cta({ onSignIn, busy, label = "Get started", tone = "ink" }) {
   );
 }
 
-/* four-way switch: Marks / Rank / Option / Scholarship */
+/* four-way switch: Marks / Rank / Option / Scholarship (arrow keys work too) */
 function Switch({ value, onChange, grid = false }) {
   const i = Math.max(0, ORDER.indexOf(value));
+  const onKey = (e) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const next = ORDER[(i + d + ORDER.length) % ORDER.length];
+    onChange(next);
+    e.currentTarget.querySelector(`[data-id="${next}"]`)?.focus();
+  };
   return (
-    <div className={`vk-switch${grid ? " vk-switch--grid" : ""}`} role="tablist" style={{ "--i": i }}>
+    <div className={`vk-switch${grid ? " vk-switch--grid" : ""}`} role="tablist" style={{ "--i": i }} onKeyDown={onKey}>
       {!grid && <span className="vk-switch-thumb" aria-hidden="true" />}
       {TABS.map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={id === value} className={id === value ? "on" : ""} onClick={() => onChange(id)}>
+        <button
+          key={id}
+          data-id={id}
+          type="button"
+          role="tab"
+          tabIndex={id === value ? 0 : -1}
+          aria-selected={id === value}
+          className={id === value ? "on" : ""}
+          onClick={() => onChange(id)}
+        >
           {label}
         </button>
       ))}
@@ -343,12 +360,36 @@ function GoogleG() {
 }
 
 /* every login click opens this bottom sheet */
-function LoginSheet({ open, onClose, onSignIn, busy }) {
+function LoginSheet({ open, onClose, onSignIn, busy, error }) {
   const [dy, setDy] = useState(0);
   const startY = useRef(null);
+  const closeRef = useRef(null);
+  const goRef = useRef(null);
+  const prevFocus = useRef(null);
+
   useEffect(() => {
-    if (!open) setDy(0);
+    if (open) {
+      prevFocus.current = document.activeElement;
+      const t = window.setTimeout(() => goRef.current?.focus(), 350);
+      return () => window.clearTimeout(t);
+    }
+    setDy(0);
+    prevFocus.current?.focus?.();
+    return undefined;
   }, [open]);
+
+  const trap = (e) => {
+    if (e.key !== "Tab") return;
+    const first = closeRef.current;
+    const last = goRef.current;
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   const down = (e) => {
     startY.current = e.touches[0].clientY;
   };
@@ -360,6 +401,7 @@ function LoginSheet({ open, onClose, onSignIn, busy }) {
     else setDy(0);
     startY.current = null;
   };
+
   return (
     <div
       className={`vk-sheet${open ? " open" : ""}${dy ? " drag" : ""}`}
@@ -368,11 +410,12 @@ function LoginSheet({ open, onClose, onSignIn, busy }) {
       aria-label="Log in"
       aria-hidden={!open}
       style={{ "--dy": `${dy}px` }}
+      onKeyDown={trap}
     >
       <div className="vk-sheet-grab" onTouchStart={down} onTouchMove={move} onTouchEnd={up}>
         <span />
       </div>
-      <button type="button" className="vk-sheet-x" aria-label="Close" onClick={onClose} tabIndex={open ? 0 : -1}>
+      <button ref={closeRef} type="button" className="vk-sheet-x" aria-label="Close" onClick={onClose} tabIndex={open ? 0 : -1}>
         <i className="fa-solid fa-xmark" aria-hidden="true" />
       </button>
       <span className="vk-sheet-ic">
@@ -380,10 +423,15 @@ function LoginSheet({ open, onClose, onSignIn, busy }) {
       </span>
       <h3>Welcome to VKnow</h3>
       <p>One tap and you’re in — no forms, no fuss.</p>
-      <button type="button" className="vk-gbtn" onClick={onSignIn} disabled={busy} tabIndex={open ? 0 : -1}>
+      <button ref={goRef} type="button" className="vk-gbtn" onClick={onSignIn} disabled={busy} tabIndex={open ? 0 : -1}>
         <GoogleG />
         <span>Continue with Google</span>
       </button>
+      {error && (
+        <p className="vk-sheet-err" role="alert">
+          {error}
+        </p>
+      )}
       <small>Rank prediction is free. Designed &amp; Developed in Bengaluru</small>
     </div>
   );
@@ -528,6 +576,8 @@ export default function Login({ onSignIn, busy, error }) {
   const [tab, setTab] = useState("marks");
   const [loginOpen, setLoginOpen] = useState(false);
   const [backTop, setBackTop] = useState(false);
+  const [activeId, setActiveId] = useState("");
+  const swipe = useRef(null);
   const [jActive, setJActive] = useState(-1);
   const ready = !intro;
 
@@ -566,6 +616,25 @@ export default function Login({ onSignIn, busy, error }) {
       window.removeEventListener("resize", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
+  }, []);
+
+  /* a failed sign-in reopens the sheet so the message is seen */
+  useEffect(() => {
+    if (error) setLoginOpen(true);
+  }, [error]);
+
+  /* which section is on screen (highlighted in the menu) */
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActiveId(e.target.id)),
+      { rootMargin: "-40% 0px -55% 0px" }
+    );
+    NAV.forEach(([, id]) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
   }, []);
 
   /* Esc closes the drawer and the login sheet */
@@ -684,7 +753,7 @@ export default function Login({ onSignIn, busy, error }) {
         />
         <nav>
           {NAV.map(([label, id]) => (
-            <button key={id} type="button" tabIndex={menu ? 0 : -1} onClick={() => go(id)}>
+            <button key={id} type="button" className={activeId === id ? "on" : ""} tabIndex={menu ? 0 : -1} onClick={() => go(id)}>
               {label}
             </button>
           ))}
@@ -694,19 +763,33 @@ export default function Login({ onSignIn, busy, error }) {
         </button>
       </aside>
 
-      <LoginSheet open={loginOpen} onClose={() => setLoginOpen(false)} onSignIn={onSignIn} busy={busy} />
+      <LoginSheet open={loginOpen} onClose={() => setLoginOpen(false)} onSignIn={onSignIn} busy={busy} error={error} />
 
       <button type="button" className={`vk-top-btn${backTop ? " show" : ""}`} onClick={scrollTop} aria-label="Back to top">
         <i className="fa-solid fa-arrow-up" aria-hidden="true" />
       </button>
 
       {/* ---------- HERO ---------- */}
-      <section className="vk-hero" id="top">
+      <section
+        className="vk-hero"
+        id="top"
+        onTouchStart={(e) => {
+          swipe.current = [e.touches[0].clientX, e.touches[0].clientY];
+        }}
+        onTouchEnd={(e) => {
+          if (!swipe.current) return;
+          const dx = e.changedTouches[0].clientX - swipe.current[0];
+          const dy = e.changedTouches[0].clientY - swipe.current[1];
+          swipe.current = null;
+          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) {
+            setTab((t) => ORDER[(ORDER.indexOf(t) + (dx < 0 ? 1 : -1) + ORDER.length) % ORDER.length]);
+          }
+        }}
+      >
         <div className="vk-wrap vk-hero-in">
           <Switch value={tab} onChange={setTab} />
           <Wordmark />
           <div className="vk-hero-copy">
-            <span className="vk-pill">A startup by students</span>
             <h2 className="vk-hero-h" key={tab}>
               {HERO[tab].h.map((l) => (
                 <span key={l}>{l}</span>
