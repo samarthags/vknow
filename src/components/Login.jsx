@@ -173,8 +173,8 @@ function Intro({ onDone }) {
 const NAV = [
   ["About", "about", "fa-circle-info"],
   ["Platform", "features", "fa-layer-group"],
-  ["Mentor", "mentor", "fa-user-graduate"],
   ["Pricing", "pricing", "fa-tag"],
+  ["Mentor", "mentor", "fa-user-graduate"],
   ["Journey", "journey", "fa-route"],
   ["FAQ", "faq", "fa-circle-question"],
   ["Team", "team", "fa-users"],
@@ -316,13 +316,11 @@ const FAQ = [
 ];
 
 /* ============ pieces ============ */
-function Cta({ onSignIn, busy, label = "Log in", tone = "ink" }) {
+function Cta({ onSignIn, busy }) {
   return (
-    <button type="button" className={`vk-btn vk-btn--${tone}`} onClick={onSignIn} disabled={busy}>
-      <span>{label}</span>
-      <span className="vk-g">
-        <i className="fa-regular fa-user" aria-hidden="true" />
-      </span>
+    <button type="button" className="vk-gbtn vk-gbtn--sm" onClick={onSignIn} disabled={busy}>
+      <GoogleG />
+      <span>Continue with Google</span>
     </button>
   );
 }
@@ -523,7 +521,7 @@ function Pricing({ onSignIn, busy }) {
         <span>Total</span>
         <strong>{total ? `₹${total.toLocaleString("en-IN")}` : "Free"}</strong>
       </div>
-      <Cta onSignIn={onSignIn} busy={busy} label="Log in to continue" />
+      <Cta onSignIn={onSignIn} busy={busy} />
       <p className="vk-fine">No subscriptions or hidden charges.</p>
     </div>
   );
@@ -722,7 +720,7 @@ export default function Login({ onSignIn, busy, error }) {
   let wi = 0;
 
   return (
-    <div className={`vk${ready ? " vk--ready" : ""}`}>
+    <div className={`vk${ready ? " vk--ready" : ""}`} data-tab={tab}>
       {intro && <Intro onDone={() => setIntro(false)} />}
 
       <div className="vk-progress" aria-hidden="true">
@@ -776,9 +774,7 @@ export default function Login({ onSignIn, busy, error }) {
             </button>
           ))}
         </nav>
-        <button type="button" className="vk-drawer-login" onClick={openLogin} tabIndex={menu ? 0 : -1}>
-          Log in
-        </button>
+        <Cta onSignIn={openLogin} busy={busy} />
       </aside>
 
       <LoginSheet open={loginOpen} onClose={() => setLoginOpen(false)} onSignIn={onSignIn} busy={busy} error={error} />
@@ -874,7 +870,7 @@ export default function Login({ onSignIn, busy, error }) {
       </div>
 
       {/* ---------- ABOUT ---------- */}
-      <section id="about" className="vk-sec vk-wrap">
+      <section id="about" className="vk-sec vk-wrap vk-c1">
         <div className="vk-two">
           <div>
             <p className="vk-eyebrow">About</p>
@@ -909,8 +905,23 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
       </section>
 
+      {/* ---------- PRICING ---------- */}
+      <section id="pricing" className="vk-sec vk-wrap vk-c4">
+        <div className="vk-two">
+          <div>
+            <p className="vk-eyebrow">Pricing</p>
+            <Split text="Rank prediction is free. Pay only for what you use." className="vk-h2" />
+            <p className="vk-lead">
+              We want to keep our services affordable and accessible. Our aim is to keep the platform running while making
+              its services affordable for students.
+            </p>
+          </div>
+          <Pricing onSignIn={openLogin} busy={busy} />
+        </div>
+      </section>
+
       {/* ---------- MENTOR ---------- */}
-      <section id="mentor" className="vk-sec vk-wrap">
+      <section id="mentor" className="vk-sec vk-wrap vk-c2">
         <div className="vk-two">
           <div>
             <p className="vk-eyebrow">Personal guidance from a real mentor</p>
@@ -937,7 +948,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- WHY ---------- */}
-      <section id="why" className="vk-sec vk-wrap">
+      <section id="why" className="vk-sec vk-wrap vk-c3">
         <p className="vk-eyebrow">Why VKnow Mentors?</p>
         <Split text="We’ve used the other KCET sites. We wanted to build something different." className="vk-h2" />
         <div className="vk-why">
@@ -973,23 +984,8 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
       </section>
 
-      {/* ---------- PRICING ---------- */}
-      <section id="pricing" className="vk-sec vk-wrap">
-        <div className="vk-two">
-          <div>
-            <p className="vk-eyebrow">Pricing</p>
-            <Split text="Rank prediction is free. Pay only for what you use." className="vk-h2" />
-            <p className="vk-lead">
-              We want to keep our services affordable and accessible. Our aim is to keep the platform running while making
-              its services affordable for students.
-            </p>
-          </div>
-          <Pricing onSignIn={openLogin} busy={busy} />
-        </div>
-      </section>
-
       {/* ---------- JOURNEY ---------- */}
-      <section id="journey" className="vk-sec vk-wrap" ref={journeyRef}>
+      <section id="journey" className="vk-sec vk-wrap vk-c1" ref={journeyRef}>
         <div className="vk-two">
           <div className="vk-stick">
             <p className="vk-eyebrow">Our journey</p>
@@ -1015,7 +1011,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- LETTER ---------- */}
-      <section className="vk-letter" ref={letterRef}>
+      <section className="vk-letter vk-c4" ref={letterRef}>
         <div className="vk-letter-sticky vk-wrap">
           <p className="vk-eyebrow">A message to every student</p>
           <div className="vk-letter-text">
@@ -1051,7 +1047,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- TEAM ---------- */}
-      <section id="team" className="vk-sec vk-wrap">
+      <section id="team" className="vk-sec vk-wrap vk-c2">
         <p className="vk-eyebrow">Built by students, for students</p>
         <Split text="VKnow Mentors isn’t a large corporate project." className="vk-h2" />
         <p className="vk-lead">
@@ -1079,7 +1075,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- FAQ ---------- */}
-      <section id="faq" className="vk-sec vk-wrap">
+      <section id="faq" className="vk-sec vk-wrap vk-c3">
         <div className="vk-two">
           <div>
             <p className="vk-eyebrow">Straight answers</p>
@@ -1093,7 +1089,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- FINAL CTA (no card) ---------- */}
-      <section className="vk-sec vk-wrap vk-final">
+      <section className="vk-sec vk-wrap vk-final vk-c1">
         <Split text="Ready to plan your college?" className="vk-h2" />
         <p className="vk-final-kn" lang="kn">
           ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
