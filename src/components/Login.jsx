@@ -176,6 +176,7 @@ function Loader({ onDone }) {
 
 const NAV = [
   ["About", "about", "fa-circle-info"],
+  ["How it works", "how", "fa-gears"],
   ["Platform", "features", "fa-layer-group"],
   ["Pricing", "pricing", "fa-tag"],
   ["Mentor", "mentor", "fa-user-graduate"],
@@ -194,11 +195,140 @@ const ICON = Object.fromEntries(TABS.map(([id, , ic]) => [id, ic]));
 const ORDER = TABS.map(([id]) => id);
 
 const HERO = {
-  marks: { h: ["Know your marks.", "Before the result."], p: "Upload your papers, match the official KEA answer key and see your subject-wise marks." },
-  rank: { h: ["Know your rank.", "Plan smarter."], p: "A realistic rank estimate built on 1,35,000+ student records. Free." },
-  option: { h: ["Choose colleges.", "Not blindly."], p: "Cutoff-based college and branch analysis, with guidance from a mentor who secured ~6,000 rank." },
-  scholar: { h: ["Find the help.", "Keep going."], p: "Discover scholarships that can support your education." },
+  marks: {
+    h: ["Know your marks.", "Before the result."],
+    p: "Upload your papers, match the official KEA answer key and see your subject-wise marks.",
+    stats: [
+      { ic: "fa-flask", to: 3, label: "subjects analysed" },
+      { ic: "fa-circle-check", to: 100, suffix: "+", label: "samples cross-checked" },
+      { ic: "fa-key", text: "KEA key", label: "official answers" },
+    ],
+  },
+  rank: {
+    h: ["Know your rank.", "Plan smarter."],
+    p: "A realistic rank estimate built on 1,35,000+ student records. Free.",
+    stats: [
+      { ic: "fa-database", to: 135000, suffix: "+", label: "student records" },
+      { ic: "fa-calendar-check", to: 75000, suffix: "+", label: "records from 2026" },
+      { ic: "fa-gift", text: "Free", label: "rank prediction" },
+    ],
+  },
+  option: {
+    h: ["Choose colleges.", "Not blindly."],
+    p: "Cutoff-based college and branch analysis, with guidance from a mentor who secured ~6,000 rank.",
+    stats: [
+      { ic: "fa-calendar-days", to: 2, label: "years of KEA cutoffs" },
+      { ic: "fa-id-card", to: 4, label: "details we ask for" },
+      { ic: "fa-user-graduate", prefix: "~", to: 6000, label: "mentor’s KCET rank" },
+    ],
+  },
+  scholar: {
+    h: ["Find the help.", "Keep going."],
+    p: "Discover scholarships that can support your education.",
+    stats: [
+      { ic: "fa-layer-group", to: 4, label: "tools, one platform" },
+      { ic: "fa-ban", text: "No ads", label: "just student support" },
+      { ic: "fa-database", to: 135000, suffix: "+", label: "student records" },
+    ],
+  },
 };
+
+const HOW = {
+  marks: {
+    steps: [
+      ["fa-cloud-arrow-up", "Upload or type", "Add photos of your Physics, Chemistry and Maths papers, or enter your answers manually."],
+      ["fa-wand-magic-sparkles", "We read your answers", "Our system analyses the images using the Sarvam AI model."],
+      ["fa-key", "Match the official key", "Once KEA releases the answer key, your options are matched against it."],
+      ["fa-square-poll-vertical", "Get your marks", "See your estimated subject-wise and total marks."],
+    ],
+    ask: [
+      ["fa-image", "Paper images or answers", "To read the options you marked. You can also type them in."],
+      ["fa-file-circle-check", "Official KEA answer key", "We use it once KEA releases it. Nothing for you to submit."],
+    ],
+  },
+  rank: {
+    steps: [
+      ["fa-right-to-bracket", "Log in with Google", "One tap. No forms, no password."],
+      ["fa-pen-to-square", "Share your marks", "Your estimated marks are the starting point."],
+      ["fa-database", "Compare with real data", "The model checks historical trends across 1,35,000+ student records."],
+      ["fa-chart-line", "Get a realistic rank", "An estimate, not a promise. Actual ranks may vary."],
+    ],
+    ask: [
+      ["fa-pen-to-square", "Your estimated marks", "To place you against last years’ student data."],
+      ["fa-user", "Your Google account", "Only to log you in."],
+    ],
+  },
+  option: {
+    steps: [
+      ["fa-id-card", "Share your details", "Your KCET number, marks or rank, category and reservation quota."],
+      ["fa-chart-column", "We study the cutoffs", "Historical KEA cutoff data from 2025 and 2026, across counselling rounds."],
+      ["fa-list-check", "Get structured options", "Suitable colleges and branches, laid out clearly."],
+      ["fa-user-graduate", "Optional mentor help", "Add human-assisted guidance from Jayanth D.N."],
+    ],
+    ask: [
+      ["fa-hashtag", "Your KCET number", "To identify your record."],
+      ["fa-pen-to-square", "Estimated marks or rank", "The base for every comparison."],
+      ["fa-users", "Category and caste details", "Where applicable, so the right cutoffs are used."],
+      ["fa-shield-halved", "Reservation quota", "Closing ranks differ by quota."],
+    ],
+  },
+  scholar: {
+    steps: [
+      ["fa-graduation-cap", "Open scholarships", "A dedicated section, built independently by VKnow Mentors."],
+      ["fa-magnifying-glass", "Browse opportunities", "Find scholarships that could support your education."],
+      ["fa-flag-checkered", "Move forward", "Education should not become a barrier to someone’s future."],
+    ],
+    ask: [],
+  },
+};
+
+const PLANS = [
+  {
+    id: "free",
+    icon: "fa-chart-line",
+    name: "Free",
+    price: 0,
+    per: "always free",
+    cta: "Choose Free",
+    features: [
+      [true, "Rank prediction from 1,35,000+ records"],
+      [true, "Scholarship information"],
+      [false, "Marks prediction"],
+      [false, "Option-entry analysis"],
+      [false, "Human-assisted option entry"],
+    ],
+  },
+  {
+    id: "standard",
+    icon: "fa-file-circle-check",
+    name: "Standard",
+    price: 99,
+    per: "one-time",
+    cta: "Choose Standard",
+    popular: true,
+    features: [
+      [true, "Everything in Free"],
+      [true, "Marks prediction with the official KEA key"],
+      [true, "Upload papers or enter answers"],
+      [true, "Option-entry analysis (2025 and 2026 cutoffs)"],
+      [false, "Human-assisted option entry"],
+    ],
+  },
+  {
+    id: "complete",
+    icon: "fa-user-graduate",
+    name: "Complete",
+    price: 199,
+    per: "one-time",
+    cta: "Choose Complete",
+    features: [
+      [true, "Everything in Standard"],
+      [true, "Human-assisted option-entry guidance"],
+      [true, "Communication with our mentor, Jayanth D.N."],
+      [true, "Guidance from a ~6,000 KCET rank"],
+    ],
+  },
+];
 
 const TICKER = [
   "Real student data",
@@ -323,8 +453,13 @@ const FAQ = [
 function Cta({ onSignIn, busy }) {
   return (
     <button type="button" className="vk-login" onClick={onSignIn} disabled={busy}>
-      <span>Log in</span>
-      <small>It’s free</small>
+      <span className="vk-login-ic">
+        <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" />
+      </span>
+      <span className="vk-login-t">
+        <b>Log in</b>
+        <small>It’s free</small>
+      </span>
     </button>
   );
 }
@@ -492,41 +627,34 @@ function Faq() {
   );
 }
 
-function Option({ on, set, name, desc, price }) {
+function Plans({ onChoose }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="vk-row" onClick={() => set((v) => !v)}>
-      <i className={on ? "fa-solid fa-square-check" : "fa-regular fa-square"} aria-hidden="true" />
-      <span className="vk-row-t">
-        <b>{name}</b>
-        <small>{desc}</small>
-      </span>
-      <span className="vk-row-p">{price}</span>
-    </button>
-  );
-}
-
-function Pricing({ onSignIn, busy }) {
-  const [marks, setMarks] = useState(true);
-  const [human, setHuman] = useState(false);
-  const total = (marks ? 99 : 0) + (human ? 100 : 0);
-  return (
-    <div className="vk-price">
-      <div className="vk-row">
-        <i className="fa-solid fa-square-check" aria-hidden="true" />
-        <span className="vk-row-t">
-          <b>Rank prediction</b>
-          <small>Estimate your possible KCET rank from historical data.</small>
-        </span>
-        <span className="vk-row-p">Free</span>
-      </div>
-      <Option on={marks} set={setMarks} name="Marks prediction" desc="A one-time charge for subject-wise and total marks analysis." price="₹99" />
-      <Option on={human} set={setHuman} name="Human-assisted option entry" desc="Personalised option-entry guidance and communication with our mentor." price="+₹100" />
-      <div className="vk-total">
-        <span>Total</span>
-        <strong>{total ? `₹${total.toLocaleString("en-IN")}` : "Free"}</strong>
-      </div>
-      <Cta onSignIn={onSignIn} busy={busy} />
-      <p className="vk-fine">No subscriptions or hidden charges.</p>
+    <div className="vk-plans">
+      {PLANS.map((p) => (
+        <article key={p.id} className={`vk-plan${p.popular ? " vk-plan--pop" : ""}`}>
+          {p.popular && <span className="vk-plan-badge">Recommended</span>}
+          <span className="vk-plan-ic">
+            <i className={`fa-solid ${p.icon}`} aria-hidden="true" />
+          </span>
+          <p className="vk-plan-name">{p.name}</p>
+          <p className="vk-plan-price">
+            <sup>₹</sup>
+            <Num to={p.price} duration={1200} />
+          </p>
+          <p className="vk-plan-per">/{p.per}</p>
+          <ul>
+            {p.features.map(([ok, t]) => (
+              <li key={t} className={ok ? "" : "no"}>
+                <i className={`fa-solid ${ok ? "fa-check" : "fa-xmark"}`} aria-hidden="true" />
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="vk-plan-btn" onClick={onChoose}>
+            {p.cta}
+          </button>
+        </article>
+      ))}
     </div>
   );
 }
@@ -597,6 +725,8 @@ export default function Login({ onSignIn, busy, error }) {
   const [backTop, setBackTop] = useState(false);
   const [activeId, setActiveId] = useState("");
   const swipe = useRef(null);
+  const [tabbed, setTabbed] = useState(false);
+  const firstTab = useRef(true);
   const [jActive, setJActive] = useState(-1);
   const ready = !intro;
 
@@ -622,7 +752,7 @@ export default function Login({ onSignIn, busy, error }) {
       raf = 0;
       const max = document.documentElement.scrollHeight - window.innerHeight;
       if (barRef.current) barRef.current.style.transform = `scaleX(${clamp(max > 0 ? window.scrollY / max : 0, 0, 1)})`;
-      setBackTop(window.scrollY > 700);
+      setBackTop(window.scrollY > 700 && window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 320);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -656,6 +786,15 @@ export default function Login({ onSignIn, busy, error }) {
     return () => io.disconnect();
   }, []);
 
+  /* after the first tab change, lists animate in when the model changes */
+  useEffect(() => {
+    if (firstTab.current) {
+      firstTab.current = false;
+      return;
+    }
+    setTabbed(true);
+  }, [tab]);
+
   /* Esc closes the drawer and the login sheet */
   useEffect(() => {
     const onKey = (e) => {
@@ -672,7 +811,7 @@ export default function Login({ onSignIn, busy, error }) {
   useLayoutEffect(() => {
     if (reduced() || !("IntersectionObserver" in window)) return undefined;
     const sel =
-      ".vk-sec .vk-eyebrow, .vk-sec .vk-lead, .vk-prose > *, .vk-tool, .vk-why > div, .vk-row, .vk-total, .vk-people > div, .vk-faq-item, .vk-final > :not(.vk-btn):not(.vk-h2), .vk-noads p, .vk-note, .vk-foot-top > *, .vk-foot-grid > *";
+      ".vk-sec .vk-eyebrow, .vk-sec .vk-lead, .vk-prose > *, .vk-tool, .vk-why > div, .vk-row, .vk-total, .vk-people > div, .vk-faq-item, .vk-st, .vk-ask-i, .vk-src li, .vk-plan, .vk-sub-h, .vk-final > :not(.vk-btn):not(.vk-h2), .vk-noads p, .vk-note, .vk-foot-top > *, .vk-foot-grid > *";
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -724,7 +863,7 @@ export default function Login({ onSignIn, busy, error }) {
   let wi = 0;
 
   return (
-    <div className={`vk${ready ? " vk--ready" : ""}`} data-tab={tab}>
+    <div className={`vk${ready ? " vk--ready" : ""}${tabbed ? " vk--tabbed" : ""}`} data-tab={tab}>
       {intro && <Loader onDone={() => setIntro(false)} />}
 
       <div className="vk-progress" aria-hidden="true">
@@ -816,26 +955,21 @@ export default function Login({ onSignIn, busy, error }) {
             </p>
           )}
 
-          <ul className="vk-stats">
-            <li>
-              <i className="fa-solid fa-database" aria-hidden="true" />
-              <b>
-                <CountUp to={135000} suffix="+" duration={2000} play={ready} />
-              </b>
-              <span>student records</span>
-            </li>
-            <li>
-              <i className="fa-solid fa-circle-check" aria-hidden="true" />
-              <b>
-                <CountUp to={100} suffix="+" play={ready} />
-              </b>
-              <span>samples checked</span>
-            </li>
-            <li>
-              <i className="fa-solid fa-gift" aria-hidden="true" />
-              <b>Free</b>
-              <span>rank prediction</span>
-            </li>
+          <ul className="vk-stats" key={tab}>
+            {HERO[tab].stats.map((st) => (
+              <li key={st.label}>
+                <i className={`fa-solid ${st.ic}`} aria-hidden="true" />
+                <b>
+                  {st.text ?? (
+                    <>
+                      {st.prefix}
+                      <CountUp to={st.to} suffix={st.suffix || ""} duration={1500} play={ready} />
+                    </>
+                  )}
+                </b>
+                <span>{st.label}</span>
+              </li>
+            ))}
           </ul>
           </div>
         </div>
@@ -854,7 +988,7 @@ export default function Login({ onSignIn, busy, error }) {
       </div>
 
       {/* ---------- ABOUT ---------- */}
-      <section id="about" className="vk-sec vk-wrap vk-c1">
+      <section id="about" className="vk-sec vk-wrap">
         <div className="vk-two">
           <div>
             <p className="vk-eyebrow">About</p>
@@ -877,6 +1011,66 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
       </section>
 
+      {/* ---------- HOW IT WORKS ---------- */}
+      <section id="how" className="vk-sec vk-wrap">
+        <p className="vk-eyebrow">How it works</p>
+        <Split text="From one tap to a clear answer." className="vk-h2" />
+        <p className="vk-lead">Pick a tool, share only what it needs, and get an estimate you can understand.</p>
+        <div className="vk-how-switch">
+          <Switch value={tab} onChange={setTab} />
+        </div>
+
+        <ol className="vk-st-list" key={tab}>
+          {HOW[tab].steps.map(([ic, t, d], i) => (
+            <li key={t} className="vk-st" style={{ "--i": i }}>
+              <span className="vk-st-ic">
+                <i className={`fa-solid ${ic}`} aria-hidden="true" />
+              </span>
+              <div>
+                <span className="vk-st-n">Step 0{i + 1}</span>
+                <h3>{t}</h3>
+                <p>{d}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <h3 className="vk-sub-h">What we ask, and why</h3>
+        {HOW[tab].ask.length ? (
+          <ul className="vk-ask" key={`${tab}-ask`}>
+            {HOW[tab].ask.map(([ic, t, d], i) => (
+              <li key={t} className="vk-ask-i" style={{ "--i": i }}>
+                <i className={`fa-solid ${ic}`} aria-hidden="true" />
+                <div>
+                  <b>{t}</b>
+                  <p>{d}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="vk-note">Scholarship information is an independent initiative by VKnow Mentors, designed to make scholarships easier to find.</p>
+        )}
+
+        <h3 className="vk-sub-h">Where the data comes from</h3>
+        <p className="vk-lead">Official KEA-published information, cross-checked against more than 100 real data samples.</p>
+        <ul className="vk-src">
+          {[
+            [75000, "student records from 2026"],
+            [45000, "student records from 2025"],
+            [15000, "student records from 2024"],
+            [100, "real samples cross-checked"],
+          ].map(([n, l]) => (
+            <li key={l}>
+              <b>
+                <Num to={n} suffix="+" />
+              </b>
+              <span>{l}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* ---------- PLATFORM ---------- */}
       <section id="features" className="vk-sec vk-wrap">
         <p className="vk-eyebrow">The platform</p>
@@ -890,22 +1084,15 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- PRICING ---------- */}
-      <section id="pricing" className="vk-sec vk-wrap vk-c4">
-        <div className="vk-two">
-          <div>
-            <p className="vk-eyebrow">Pricing</p>
-            <Split text="Rank prediction is free. Pay only for what you use." className="vk-h2" />
-            <p className="vk-lead">
-              We want to keep our services affordable and accessible. Our aim is to keep the platform running while making
-              its services affordable for students.
-            </p>
-          </div>
-          <Pricing onSignIn={openLogin} busy={busy} />
-        </div>
+      <section id="pricing" className="vk-sec vk-wrap">
+        <p className="vk-eyebrow">Plans</p>
+        <Split text="Pick a plan. Pay once." className="vk-h2" />
+        <p className="vk-lead">One-time payment. No subscriptions. No hidden fees. Rank prediction is always free.</p>
+        <Plans onChoose={openLogin} />
       </section>
 
       {/* ---------- MENTOR ---------- */}
-      <section id="mentor" className="vk-sec vk-wrap vk-c2">
+      <section id="mentor" className="vk-sec vk-wrap">
         <div className="vk-two">
           <div>
             <p className="vk-eyebrow">Personal guidance from a real mentor</p>
@@ -932,7 +1119,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- WHY ---------- */}
-      <section id="why" className="vk-sec vk-wrap vk-c3">
+      <section id="why" className="vk-sec vk-wrap">
         <p className="vk-eyebrow">Why VKnow Mentors?</p>
         <Split text="We’ve used the other KCET sites. We wanted to build something different." className="vk-h2" />
         <div className="vk-why">
@@ -969,7 +1156,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- JOURNEY ---------- */}
-      <section id="journey" className="vk-sec vk-wrap vk-c1" ref={journeyRef}>
+      <section id="journey" className="vk-sec vk-wrap" ref={journeyRef}>
         <div className="vk-two">
           <div className="vk-stick">
             <p className="vk-eyebrow">Our journey</p>
@@ -995,7 +1182,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- LETTER ---------- */}
-      <section className="vk-letter vk-c4" ref={letterRef}>
+      <section className="vk-letter" ref={letterRef}>
         <div className="vk-letter-sticky vk-wrap">
           <p className="vk-eyebrow">A message to every student</p>
           <div className="vk-letter-text">
@@ -1031,7 +1218,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- TEAM ---------- */}
-      <section id="team" className="vk-sec vk-wrap vk-c2">
+      <section id="team" className="vk-sec vk-wrap">
         <p className="vk-eyebrow">Built by students, for students</p>
         <Split text="VKnow Mentors isn’t a large corporate project." className="vk-h2" />
         <p className="vk-lead">
@@ -1059,7 +1246,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- FAQ ---------- */}
-      <section id="faq" className="vk-sec vk-wrap vk-c3">
+      <section id="faq" className="vk-sec vk-wrap">
         <div className="vk-two">
           <div>
             <p className="vk-eyebrow">Straight answers</p>
@@ -1073,7 +1260,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- FINAL CTA (no card) ---------- */}
-      <section className="vk-sec vk-wrap vk-final vk-c1">
+      <section className="vk-sec vk-wrap vk-final">
         <Split text="Ready to plan your college?" className="vk-h2" />
         <p className="vk-final-kn" lang="kn">
           ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
@@ -1092,36 +1279,42 @@ export default function Login({ onSignIn, busy, error }) {
           </div>
           <div className="vk-foot-grid">
             <div className="vk-foot-col">
+              <h4>Tools</h4>
+              {TABS.map(([id, l, ic]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setTab(id);
+                    goTo("features");
+                  }}
+                >
+                  <i className={`fa-solid ${ic}`} aria-hidden="true" /> {l}
+                </button>
+              ))}
+            </div>
+            <div className="vk-foot-col">
               <h4>Explore</h4>
-              {[["About", "about"], ["Platform", "features"], ["Mentor", "mentor"], ["Why VKnow", "why"]].map(([l, id]) => (
+              {NAV.slice(0, 6).map(([l, id, ic]) => (
                 <button key={id} type="button" onClick={() => goTo(id)}>
-                  {l}
+                  <i className={`fa-solid ${ic}`} aria-hidden="true" /> {l}
                 </button>
               ))}
             </div>
-            <div className="vk-foot-col">
-              <h4>More</h4>
-              {[["Pricing", "pricing"], ["Our journey", "journey"], ["FAQ", "faq"], ["Team", "team"]].map(([l, id]) => (
-                <button key={id} type="button" onClick={() => goTo(id)}>
-                  {l}
-                </button>
-              ))}
-            </div>
-            <div className="vk-foot-col">
-              <h4>Our promise</h4>
-              <p>
-                <i className="fa-solid fa-ban" aria-hidden="true" /> No ads. Just student support.
-              </p>
-              <p>
-                <i className="fa-solid fa-gift" aria-hidden="true" /> Rank prediction is free.
-              </p>
-              <p>
-                <i className="fa-solid fa-receipt" aria-hidden="true" /> No subscriptions or hidden charges.
-              </p>
-              <p>
-                <i className="fa-solid fa-scale-balanced" aria-hidden="true" /> No promise of admission, just better information.
-              </p>
-            </div>
+          </div>
+          <div className="vk-foot-chips">
+            <span>
+              <i className="fa-solid fa-ban" aria-hidden="true" /> No ads
+            </span>
+            <span>
+              <i className="fa-solid fa-gift" aria-hidden="true" /> Free rank prediction
+            </span>
+            <span>
+              <i className="fa-solid fa-receipt" aria-hidden="true" /> No hidden charges
+            </span>
+            <span>
+              <i className="fa-solid fa-scale-balanced" aria-hidden="true" /> No admission promises
+            </span>
           </div>
         </div>
 
@@ -1130,10 +1323,12 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
 
         <div className="vk-wrap vk-foot-bar">
-          <p>© {new Date().getFullYear()} VKnow Mentors · By Karnataka students, for Karnataka students.</p>
+          <p>© {new Date().getFullYear()} VKnow Mentors · By Karnataka students, for Karnataka students</p>
           <p>
-            Designed &amp; Developed by <strong>G S Samartha</strong> &amp; <strong>Jayanth D.N.</strong> with{" "}
-            <i className="fa-solid fa-heart vk-heart" aria-hidden="true" /> in Bengaluru
+            Designed &amp; Developed by <strong>G S Samartha</strong> &amp; <strong>Jayanth D.N.</strong>
+          </p>
+          <p>
+            Made with <i className="fa-solid fa-heart vk-heart" aria-hidden="true" /> in Bengaluru
           </p>
         </div>
       </footer>
