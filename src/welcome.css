@@ -477,3 +477,92 @@ button.vk-row { cursor: pointer; }
 .vk-sheet h3 { font-size: 1.6rem; }
 .vk-sheet p { font-size: 1rem; }
 .vk-drawer nav button { font-size: 1.1rem; padding: 10px 0; }
+
+
+/* =========================================================
+   v6: loader, menu-only chrome, muted palette, bottom-weighted hero
+   ========================================================= */
+.vk { --accent: #4a6fa5; --accent-l: #a9bfdc; }
+.vk[data-tab="marks"] { --accent: #4a6fa5; --accent-l: #a9bfdc; }
+.vk[data-tab="rank"] { --accent: #6b5b95; --accent-l: #c2b8dc; }
+.vk[data-tab="option"] { --accent: #b86a4b; --accent-l: #e2b49e; }
+.vk[data-tab="scholar"] { --accent: #3f7f93; --accent-l: #9cc9d6; }
+.vk-c1 { --accent: #4a6fa5; --accent-l: #a9bfdc; }
+.vk-c2 { --accent: #6b5b95; --accent-l: #c2b8dc; }
+.vk-c3 { --accent: #b86a4b; --accent-l: #e2b49e; }
+.vk-c4 { --accent: #3f7f93; --accent-l: #9cc9d6; }
+.vk [id] { scroll-margin-top: 24px; }
+.vk-hero::before { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%); }
+
+/* loader: white, three dots */
+.vk-load { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: #fff; transition: opacity 0.5s ease, visibility 0s linear 0.5s; }
+.vk-load.out { opacity: 0; visibility: hidden; pointer-events: none; }
+.vk-dots { display: flex; gap: 10px; }
+.vk-dots span { width: 12px; height: 12px; border-radius: 50%; background: #4a6fa5; animation: vk-dot 1s ease-in-out infinite; }
+.vk-dots span:nth-child(2) { animation-delay: 0.15s; }
+.vk-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes vk-dot { 0%, 80%, 100% { transform: translateY(0); opacity: 0.35; } 40% { transform: translateY(-10px); opacity: 1; } }
+
+/* menu button only, no container */
+.vk-burger { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); z-index: 120; width: 52px; height: 52px; display: grid; place-items: center; mix-blend-mode: difference; }
+.vk-burger .vk-bars { display: block; width: 24px; height: 2px; background: #fff; box-shadow: 0 8px 0 #fff; transform: translateY(-4px); transition: width 0.3s var(--ease); }
+@media (hover: hover) { .vk-burger:hover .vk-bars { width: 28px; } }
+
+/* hero: switch on top, everything else sits low and centred */
+.vk-hero { display: block; min-height: 100vh; min-height: 100svh; }
+.vk-hero-in { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 40px; min-height: 100vh; min-height: 100svh; padding-block: 72px 28px; text-align: center; }
+.vk-hero-main { display: flex; flex-direction: column; align-items: center; }
+.vk-hero-copy { align-items: center; max-width: 520px; }
+.vk-word { margin: 0 0 20px; font-size: clamp(3rem, 15vw, 8rem); }
+.vk-hero-copy .vk-sub { margin-inline: auto; }
+.vk-hero-cta { margin-top: 2px; }
+.vk-stats { width: 100%; margin-top: 32px; }
+
+/* login button: "Log in" with a small "It's free" under it */
+.vk-login { position: relative; overflow: hidden; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 210px; height: 58px; padding: 0 36px; border-radius: 18px; background: var(--accent); color: #fff; font-weight: 700; font-size: 1rem; line-height: 1.2; box-shadow: 0 14px 28px -16px var(--accent); transition: transform 0.25s var(--ease), box-shadow 0.3s ease; }
+.vk-login small { font-size: 0.66rem; font-weight: 500; letter-spacing: 0.04em; opacity: 0.8; }
+.vk-login::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent); transform: skewX(-18deg); animation: vk-shine 4.2s ease-in-out infinite; }
+.vk-login:active:not(:disabled) { transform: scale(0.97); }
+.vk-login:disabled { opacity: 0.55; }
+@media (hover: hover) { .vk-login:hover:not(:disabled) { transform: translateY(-2px); } }
+@keyframes vk-shine { 0%, 55% { left: -60%; } 100% { left: 140%; } }
+.vk-drawer .vk-login, .vk-price .vk-login { width: 100%; }
+.vk-final .vk-login { margin-top: 4px; }
+
+/* sheet content rises in */
+.vk-sheet.open > :not(.vk-sheet-grab):not(.vk-sheet-x) { animation: vk-up 0.6s var(--ease) both; }
+.vk-sheet.open > :nth-child(4) { animation-delay: 0.08s; }
+.vk-sheet.open > :nth-child(5) { animation-delay: 0.14s; }
+.vk-sheet.open > :nth-child(6) { animation-delay: 0.2s; }
+.vk-sheet.open > :nth-child(7) { animation-delay: 0.26s; }
+
+/* drawer links stagger in */
+.vk-drawer.open nav button { animation: vk-up 0.5s var(--ease) both; }
+.vk-drawer.open nav button:nth-child(1) { animation-delay: 0.12s; }
+.vk-drawer.open nav button:nth-child(2) { animation-delay: 0.16s; }
+.vk-drawer.open nav button:nth-child(3) { animation-delay: 0.2s; }
+.vk-drawer.open nav button:nth-child(4) { animation-delay: 0.24s; }
+.vk-drawer.open nav button:nth-child(5) { animation-delay: 0.28s; }
+.vk-drawer.open nav button:nth-child(6) { animation-delay: 0.32s; }
+.vk-drawer.open nav button:nth-child(7) { animation-delay: 0.36s; }
+
+/* small motion details */
+.vk-word { animation: none; }
+.vk-why.in i, .vk-people > div.in .vk-pi { animation: vk-pop 0.6s var(--ease) both; }
+@keyframes vk-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.vk-feat-switch { top: 64px; }
+.vk-heart { color: var(--accent-l); font-size: 0.85em; animation: vk-beat 1.8s ease-in-out infinite; }
+@keyframes vk-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+
+/* footer credit */
+.vk-foot-bar { align-items: center; text-align: center; padding-block: 24px calc(30px + env(safe-area-inset-bottom)); }
+.vk-foot-bar strong { color: var(--paper); font-weight: 600; }
+
+/* mobile tuning */
+.vk-wrap { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+@media (min-width: 820px) {
+  .vk-wrap { padding-left: max(32px, 4vw); padding-right: max(32px, 4vw); }
+  .vk-hero-in { padding-block: 84px 40px; }
+  .vk-foot-bar { flex-direction: row; justify-content: space-between; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .vk-dots span, .vk-login::after { animation: none !important; } }
