@@ -120,52 +120,56 @@ function Num({ to, suffix = "", duration = 1800 }) {
   );
 }
 
-/* short intro: wordmark rises, counter fills, curtain lifts */
-function Intro({ onDone }) {
-  const [count, setCount] = useState(0);
+/* white loading screen with three dots; fonts and icon fonts download before the page shows */
+const FONT_FILES = [
+  '800 1em "Poppins"',
+  '600 1em "Poppins"',
+  '400 1em "Inter"',
+  '600 1em "Inter"',
+  '700 1em "Inter"',
+  '800 1em "Noto Sans Kannada"',
+  '900 1em "Font Awesome 6 Free"',
+  '400 1em "Font Awesome 6 Free"',
+  '400 1em "Font Awesome 6 Brands"',
+];
+
+function Loader({ onDone }) {
   const [leaving, setLeaving] = useState(false);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   useEffect(() => {
-    let raf = 0;
-    let start = 0;
-    let t1 = 0;
-    let t2 = 0;
-    const dur = reduced() ? 1 : 1300;
-    const tick = (now) => {
-      if (!start) start = now;
-      const p = Math.min(1, (now - start) / dur);
-      setCount(Math.round((1 - Math.pow(1 - p, 2.2)) * 100));
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else
-        t1 = window.setTimeout(() => {
+    let dead = false;
+    const timers = [];
+    const t0 = Date.now();
+    const fonts = document.fonts;
+    const jobs = [
+      ...FONT_FILES.map((f) => Promise.resolve(fonts?.load?.(f, "vknow ವಿನೋ Aa0")).catch(() => {})),
+      Promise.resolve(fonts?.ready).catch(() => {}),
+      new Promise((r) => (document.readyState === "complete" ? r() : window.addEventListener("load", r, { once: true }))),
+    ];
+    const cap = new Promise((r) => timers.push(window.setTimeout(r, 6000)));
+    Promise.race([Promise.all(jobs), cap]).then(() => {
+      if (dead) return;
+      const wait = Math.max(0, 900 - (Date.now() - t0));
+      timers.push(
+        window.setTimeout(() => {
           setLeaving(true);
-          t2 = window.setTimeout(() => doneRef.current(), reduced() ? 0 : 800);
-        }, 150);
-    };
-    raf = requestAnimationFrame(tick);
-    const failsafe = window.setTimeout(() => doneRef.current(), 4000);
+          timers.push(window.setTimeout(() => doneRef.current(), 500));
+        }, wait)
+      );
+    });
     return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(failsafe);
+      dead = true;
+      timers.forEach(window.clearTimeout);
     };
   }, []);
   return (
-    <div className={`vk-intro${leaving ? " leaving" : ""}`} role="status" aria-label="Loading">
-      <div className="vk-intro-word" aria-hidden="true">
-        {"vknow".split("").map((ch, i) => (
-          <span key={i} className="vk-intro-l">
-            <span style={{ "--i": i }}>{ch}</span>
-          </span>
-        ))}
+    <div className={`vk-load${leaving ? " out" : ""}`} role="status" aria-label="Loading">
+      <div className="vk-dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
       </div>
-      <div className="vk-intro-foot">
-        <span lang="kn">ನಮಸ್ಕಾರ</span>
-        <span className="vk-intro-count">{count}</span>
-      </div>
-      <span className="vk-intro-line" style={{ transform: `scaleX(${count / 100})` }} />
     </div>
   );
 }
@@ -318,9 +322,9 @@ const FAQ = [
 /* ============ pieces ============ */
 function Cta({ onSignIn, busy }) {
   return (
-    <button type="button" className="vk-gbtn vk-gbtn--sm" onClick={onSignIn} disabled={busy}>
-      <GoogleG />
-      <span>Continue with Google</span>
+    <button type="button" className="vk-login" onClick={onSignIn} disabled={busy}>
+      <span>Log in</span>
+      <small>It’s free</small>
     </button>
   );
 }
@@ -721,7 +725,7 @@ export default function Login({ onSignIn, busy, error }) {
 
   return (
     <div className={`vk${ready ? " vk--ready" : ""}`} data-tab={tab}>
-      {intro && <Intro onDone={() => setIntro(false)} />}
+      {intro && <Loader onDone={() => setIntro(false)} />}
 
       <div className="vk-progress" aria-hidden="true">
         <span ref={barRef} />
@@ -729,29 +733,10 @@ export default function Login({ onSignIn, busy, error }) {
 
       <div className={`vk-scrim${menu || loginOpen ? " open" : ""}`} onClick={closeAll} aria-hidden="true" />
 
-      {/* ---------- HEADER ---------- */}
-      <header className="vk-top">
-        <div className="vk-top-in">
-          <a
-            href="#top"
-            className="vk-logo"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollTop();
-            }}
-          >
-            VKnow
-          </a>
-          <div className="vk-top-actions">
-            <button type="button" className="vk-hbtn vk-hbtn--dark" aria-label="Log in" onClick={openLogin}>
-              <i className="fa-regular fa-user" aria-hidden="true" />
-            </button>
-            <button type="button" className="vk-hbtn" aria-label="Menu" onClick={() => setMenu(true)}>
-              <span className="vk-bars" />
-            </button>
-          </div>
-        </div>
-      </header>
+      {/* menu button only: no header bar, no logo, no account icon */}
+      <button type="button" className="vk-burger" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(true)}>
+        <span className="vk-bars" />
+      </button>
 
       {/* ---------- DRAWER ---------- */}
       <aside className={`vk-drawer${menu ? " open" : ""}`} aria-hidden={!menu}>
@@ -802,6 +787,7 @@ export default function Login({ onSignIn, busy, error }) {
       >
         <div className="vk-wrap vk-hero-in">
           <Switch value={tab} onChange={setTab} />
+          <div className="vk-hero-main">
           <Wordmark />
           <div className="vk-hero-copy">
             <h2 className="vk-hero-h" key={tab}>
@@ -851,10 +837,8 @@ export default function Login({ onSignIn, busy, error }) {
               <span>rank prediction</span>
             </li>
           </ul>
+          </div>
         </div>
-        <button type="button" className="vk-scroll" aria-label="Scroll down" onClick={() => goTo("about")}>
-          <i className="fa-solid fa-arrow-down" aria-hidden="true" />
-        </button>
       </section>
 
       {/* ---------- TICKER ---------- */}
@@ -1146,9 +1130,10 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
 
         <div className="vk-wrap vk-foot-bar">
-          <p>© {new Date().getFullYear()} VKnow Mentors. By Karnataka students, for Karnataka students.</p>
+          <p>© {new Date().getFullYear()} VKnow Mentors · By Karnataka students, for Karnataka students.</p>
           <p>
-            Designed and developed by <strong>Jayanth D.N.</strong> and <strong>G S Samartha</strong>, in Bengaluru.
+            Designed &amp; Developed by <strong>G S Samartha</strong> &amp; <strong>Jayanth D.N.</strong> with{" "}
+            <i className="fa-solid fa-heart vk-heart" aria-hidden="true" /> in Bengaluru
           </p>
         </div>
       </footer>
