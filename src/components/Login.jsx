@@ -69,22 +69,9 @@ function useProgress(ref, pinned, onProgress) {
   }, [ref, pinned]);
 }
 
-/* headings whose words rise into place */
+/* section heading (kept as a component so every heading is styled in one place) */
 function Split({ as: Tag = "h2", text, className = "" }) {
-  const [ref, inView] = useInView(0.3);
-  return (
-    <Tag ref={ref} className={`vk-words${inView ? " in" : ""} ${className}`} aria-label={text}>
-      <span aria-hidden="true">
-        {text.split(" ").map((w, i) => (
-          <span key={i}>
-            <span className="vk-sw">
-              <span style={{ "--i": i }}>{w}</span>
-            </span>{" "}
-          </span>
-        ))}
-      </span>
-    </Tag>
-  );
+  return <Tag className={className}>{text}</Tag>;
 }
 
 function CountUp({ to, suffix = "", duration = 1800, play = true }) {
@@ -122,8 +109,8 @@ function Num({ to, suffix = "", duration = 1800 }) {
 
 /* white loading screen with three dots; fonts and icon fonts download before the page shows */
 const FONT_FILES = [
-  '800 1em "Poppins"',
-  '600 1em "Poppins"',
+  '700 1em "Inter Tight"',
+  '600 1em "Inter Tight"',
   '400 1em "Inter"',
   '600 1em "Inter"',
   '700 1em "Inter"',
@@ -330,16 +317,6 @@ const PLANS = [
   },
 ];
 
-const TICKER = [
-  "Real student data",
-  "Free rank prediction",
-  "Official KEA answer key",
-  "Human guidance",
-  "No ads",
-  "No hidden charges",
-  "By Karnataka students, for Karnataka students",
-];
-
 /* ============ content ============ */
 const TOOLS = [
   {
@@ -452,15 +429,13 @@ const FAQ = [
 /* ============ pieces ============ */
 function Cta({ onSignIn, busy }) {
   return (
-    <button type="button" className="vk-login" onClick={onSignIn} disabled={busy}>
-      <span className="vk-login-ic">
+    <div className="vk-cta">
+      <button type="button" className="vk-login" onClick={onSignIn} disabled={busy}>
+        <span>Log in</span>
         <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" />
-      </span>
-      <span className="vk-login-t">
-        <b>Log in</b>
-        <small>It’s free</small>
-      </span>
-    </button>
+      </button>
+      <p>It’s free. No forms, no password.</p>
+    </div>
   );
 }
 
@@ -663,10 +638,7 @@ function Tool({ tool, index }) {
   return (
     <article className="vk-tool" id={`vk-t-${tool.id}`}>
       <header>
-        <span className="vk-tool-n">
-          <i className={`fa-solid ${ICON[tool.id]}`} aria-hidden="true" />
-          0{index + 1}
-        </span>
+        <span className="vk-tool-n">0{index + 1}</span>
         <h3>
           {tool.name}
           {tool.free && <em className="vk-free">Free</em>}
@@ -811,7 +783,7 @@ export default function Login({ onSignIn, busy, error }) {
   useLayoutEffect(() => {
     if (reduced() || !("IntersectionObserver" in window)) return undefined;
     const sel =
-      ".vk-sec .vk-eyebrow, .vk-sec .vk-lead, .vk-prose > *, .vk-tool, .vk-why > div, .vk-row, .vk-total, .vk-people > div, .vk-faq-item, .vk-st, .vk-ask-i, .vk-src li, .vk-plan, .vk-sub-h, .vk-final > :not(.vk-btn):not(.vk-h2), .vk-noads p, .vk-note, .vk-foot-top > *, .vk-foot-grid > *";
+      ".vk-sec .vk-eyebrow, .vk-sec .vk-h2, .vk-sec .vk-lead, .vk-prose > *, .vk-tool, .vk-why > div, .vk-row, .vk-total, .vk-people > div, .vk-faq-item, .vk-st, .vk-ask-i, .vk-src li, .vk-plan, .vk-sub-h, .vk-final > :not(.vk-btn):not(.vk-h2), .vk-noads p, .vk-note";
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -893,7 +865,6 @@ export default function Login({ onSignIn, busy, error }) {
         <nav>
           {NAV.map(([label, id, ic]) => (
             <button key={id} type="button" className={activeId === id ? "on" : ""} tabIndex={menu ? 0 : -1} onClick={() => go(id)}>
-              <i className={`fa-solid ${ic}`} aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -958,7 +929,6 @@ export default function Login({ onSignIn, busy, error }) {
           <ul className="vk-stats" key={tab}>
             {HERO[tab].stats.map((st) => (
               <li key={st.label}>
-                <i className={`fa-solid ${st.ic}`} aria-hidden="true" />
                 <b>
                   {st.text ?? (
                     <>
@@ -975,17 +945,6 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
       </section>
 
-      {/* ---------- TICKER ---------- */}
-      <div className="vk-ticker" aria-hidden="true">
-        <div className="vk-ticker-track">
-          {[...TICKER, ...TICKER].map((t, i) => (
-            <span key={i}>
-              {t}
-              <i className="fa-solid fa-asterisk" />
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* ---------- ABOUT ---------- */}
       <section id="about" className="vk-sec vk-wrap">
@@ -1021,13 +980,10 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
 
         <ol className="vk-st-list" key={tab}>
-          {HOW[tab].steps.map(([ic, t, d], i) => (
+          {HOW[tab].steps.map(([, t, d], i) => (
             <li key={t} className="vk-st" style={{ "--i": i }}>
-              <span className="vk-st-ic">
-                <i className={`fa-solid ${ic}`} aria-hidden="true" />
-              </span>
+              <span className="vk-st-ic">0{i + 1}</span>
               <div>
-                <span className="vk-st-n">Step 0{i + 1}</span>
                 <h3>{t}</h3>
                 <p>{d}</p>
               </div>
@@ -1227,13 +1183,11 @@ export default function Login({ onSignIn, busy, error }) {
         </p>
         <div className="vk-people">
           <div>
-            <i className="fa-solid fa-code vk-pi" aria-hidden="true" />
             <h3>G S Samartha</h3>
             <b>Full Stack Developer</b>
             <p>Computer Science student, Bengaluru.</p>
           </div>
           <div>
-            <i className="fa-solid fa-user-graduate vk-pi" aria-hidden="true" />
             <h3>Jayanth D.N.</h3>
             <b>Developer &amp; KCET Mentor</b>
             <p>Computer Science student, Bengaluru. Secured approximately 6,000 rank in KCET.</p>
@@ -1271,65 +1225,81 @@ export default function Login({ onSignIn, busy, error }) {
       {/* ---------- FOOTER ---------- */}
       <footer className="vk-foot">
         <div className="vk-wrap">
-          <div className="vk-foot-top">
-            <p className="vk-foot-tag">Turning KCET Confusion into Campus Confidence.</p>
-            <p className="vk-foot-kn" lang="kn">
-              ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
+          <div className="vk-foot-main">
+            <div className="vk-foot-brand">
+              <a
+                href="#top"
+                className="vk-foot-logo"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollTop();
+                }}
+              >
+                vknow
+              </a>
+              <p>Turning KCET Confusion into Campus Confidence.</p>
+              <p className="vk-foot-kn" lang="kn">
+                ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
+              </p>
+            </div>
+
+            <nav className="vk-foot-nav" aria-label="Footer">
+              <div>
+                <h4>Tools</h4>
+                {TABS.map(([id, l]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setTab(id);
+                      goTo("features");
+                    }}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <div>
+                <h4>Product</h4>
+                <button type="button" onClick={() => goTo("how")}>
+                  How it works
+                </button>
+                <button type="button" onClick={() => goTo("features")}>
+                  Platform
+                </button>
+                <button type="button" onClick={() => goTo("pricing")}>
+                  Pricing
+                </button>
+                <button type="button" onClick={() => goTo("faq")}>
+                  FAQ
+                </button>
+              </div>
+              <div>
+                <h4>Company</h4>
+                <button type="button" onClick={() => goTo("about")}>
+                  About
+                </button>
+                <button type="button" onClick={() => goTo("mentor")}>
+                  Mentor
+                </button>
+                <button type="button" onClick={() => goTo("journey")}>
+                  Journey
+                </button>
+                <button type="button" onClick={() => goTo("team")}>
+                  Team
+                </button>
+              </div>
+            </nav>
+          </div>
+
+          <p className="vk-foot-note">No ads. No hidden charges. Rank prediction is free.</p>
+
+          <div className="vk-foot-bar">
+            <p>© {new Date().getFullYear()} VKnow Mentors. By Karnataka students, for Karnataka students.</p>
+            <p>
+              Designed &amp; Developed by <strong>G S Samartha</strong> and <strong>Jayanth D.N.</strong>, Bengaluru.
             </p>
           </div>
-          <div className="vk-foot-grid">
-            <div className="vk-foot-col">
-              <h4>Tools</h4>
-              {TABS.map(([id, l, ic]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setTab(id);
-                    goTo("features");
-                  }}
-                >
-                  <i className={`fa-solid ${ic}`} aria-hidden="true" /> {l}
-                </button>
-              ))}
-            </div>
-            <div className="vk-foot-col">
-              <h4>Explore</h4>
-              {NAV.slice(0, 6).map(([l, id, ic]) => (
-                <button key={id} type="button" onClick={() => goTo(id)}>
-                  <i className={`fa-solid ${ic}`} aria-hidden="true" /> {l}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="vk-foot-chips">
-            <span>
-              <i className="fa-solid fa-ban" aria-hidden="true" /> No ads
-            </span>
-            <span>
-              <i className="fa-solid fa-gift" aria-hidden="true" /> Free rank prediction
-            </span>
-            <span>
-              <i className="fa-solid fa-receipt" aria-hidden="true" /> No hidden charges
-            </span>
-            <span>
-              <i className="fa-solid fa-scale-balanced" aria-hidden="true" /> No admission promises
-            </span>
-          </div>
-        </div>
-
-        <div className="vk-giant" aria-hidden="true">
-          vknow
-        </div>
-
-        <div className="vk-wrap vk-foot-bar">
-          <p>© {new Date().getFullYear()} VKnow Mentors · By Karnataka students, for Karnataka students</p>
-          <p>
-            Designed &amp; Developed by <strong>G S Samartha</strong> &amp; <strong>Jayanth D.N.</strong>
-          </p>
-          <p>
-            Made with <i className="fa-solid fa-heart vk-heart" aria-hidden="true" /> in Bengaluru
-          </p>
         </div>
       </footer>
     </div>
