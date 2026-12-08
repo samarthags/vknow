@@ -161,6 +161,16 @@ function Loader({ onDone }) {
   );
 }
 
+const TICKER = [
+  ["fa-chart-line", "Free rank prediction"],
+  ["fa-file-circle-check", "Marks analysis"],
+  ["fa-list-check", "Option entry"],
+  ["fa-graduation-cap", "Scholarships"],
+  ["fa-key", "Official KEA key"],
+  ["fa-user-graduate", "Human guidance"],
+  ["fa-ban", "No ads"],
+];
+
 const NAV = [
   ["About", "about", "fa-circle-info"],
   ["How it works", "how", "fa-gears"],
@@ -430,17 +440,59 @@ const FAQ = [
 function Cta({ onSignIn, busy }) {
   return (
     <div className="vk-cta">
-      <button type="button" className="vk-login" onClick={onSignIn} disabled={busy}>
+      <button type="button" className="vk-login vk-mag" onClick={onSignIn} disabled={busy}>
         <span>Log in</span>
-        <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" />
+        <span className="vk-login-arrow">
+          <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" />
+        </span>
       </button>
       <p>It’s free. No forms, no password.</p>
     </div>
   );
 }
 
+/* auto-playing preview of the selected tool: steps tick off one by one */
+function HeroDemo({ tab }) {
+  const steps = HOW[tab].steps;
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (reduced()) {
+      setN(steps.length);
+      return undefined;
+    }
+    setN(0);
+    const t = window.setInterval(() => setN((v) => (v >= steps.length + 1 ? 0 : v + 1)), 1100);
+    return () => window.clearInterval(t);
+  }, [tab, steps.length]);
+  const label = TABS.find(([id]) => id === tab)?.[1];
+  return (
+    <div className="vk-demo vk-spot" aria-hidden="true">
+      <div className="vk-demo-bar">
+        <span />
+        <span />
+        <span />
+        <b>{label} · live preview</b>
+      </div>
+      <ul>
+        {steps.map(([ic, t], i) => (
+          <li key={`${tab}-${t}`} className={i < n ? "done" : i === n ? "run" : ""}>
+            <span className="vk-demo-ic">
+              <i className={`fa-solid ${i < n ? "fa-check" : ic}`} />
+            </span>
+            <span className="vk-demo-t">{t}</span>
+            {i === n && <em className="vk-demo-dots" />}
+          </li>
+        ))}
+      </ul>
+      <div className="vk-demo-prog">
+        <i style={{ width: `${Math.min(100, (n / steps.length) * 100)}%` }} />
+      </div>
+    </div>
+  );
+}
+
 /* four-way switch: Marks / Rank / Option / Scholarship (arrow keys work too) */
-function Switch({ value, onChange, grid = false }) {
+function Switch({ value, onChange, grid = false, tone = "light" }) {
   const i = Math.max(0, ORDER.indexOf(value));
   const onKey = (e) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -451,7 +503,7 @@ function Switch({ value, onChange, grid = false }) {
     e.currentTarget.querySelector(`[data-id="${next}"]`)?.focus();
   };
   return (
-    <div className={`vk-switch${grid ? " vk-switch--grid" : ""}`} role="tablist" style={{ "--i": i }} onKeyDown={onKey}>
+    <div className={`vk-switch${grid ? " vk-switch--grid" : ""}${tone === "dark" ? " vk-switch--dark" : ""}`} role="tablist" style={{ "--i": i }} onKeyDown={onKey}>
       {!grid && <span className="vk-switch-thumb" aria-hidden="true" />}
       {TABS.map(([id, label, ic]) => (
         <button
@@ -606,7 +658,7 @@ function Plans({ onChoose }) {
   return (
     <div className="vk-plans">
       {PLANS.map((p) => (
-        <article key={p.id} className={`vk-plan${p.popular ? " vk-plan--pop" : ""}`}>
+        <article key={p.id} className={`vk-plan vk-spot${p.popular ? " vk-plan--pop" : ""}`}>
           {p.popular && <span className="vk-plan-badge">Recommended</span>}
           <span className="vk-plan-ic">
             <i className={`fa-solid ${p.icon}`} aria-hidden="true" />
@@ -627,6 +679,7 @@ function Plans({ onChoose }) {
           </ul>
           <button type="button" className="vk-plan-btn" onClick={onChoose}>
             {p.cta}
+            <i className="fa-solid fa-arrow-right" aria-hidden="true" />
           </button>
         </article>
       ))}
@@ -636,7 +689,7 @@ function Plans({ onChoose }) {
 
 function Tool({ tool, index }) {
   return (
-    <article className="vk-tool" id={`vk-t-${tool.id}`}>
+    <article className="vk-tool vk-spot" id={`vk-t-${tool.id}`}>
       <header>
         <span className="vk-tool-n">0{index + 1}</span>
         <h3>
@@ -767,6 +820,34 @@ export default function Login({ onSignIn, busy, error }) {
     setTabbed(true);
   }, [tab]);
 
+  /* mouse only: cards get a light that follows the pointer, buttons lean toward it */
+  useEffect(() => {
+    if (!window.matchMedia?.("(hover: hover) and (pointer: fine)").matches) return undefined;
+    const move = (e) => {
+      const spot = e.target.closest?.(".vk-spot");
+      if (spot) {
+        const r = spot.getBoundingClientRect();
+        spot.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        spot.style.setProperty("--my", `${e.clientY - r.top}px`);
+      }
+      const mag = e.target.closest?.(".vk-mag");
+      if (mag) {
+        const r = mag.getBoundingClientRect();
+        mag.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.12}px, ${(e.clientY - r.top - r.height / 2) * 0.2}px)`;
+      }
+    };
+    const out = (e) => {
+      const mag = e.target.closest?.(".vk-mag");
+      if (mag && !mag.contains(e.relatedTarget)) mag.style.transform = "";
+    };
+    document.addEventListener("pointermove", move, { passive: true });
+    document.addEventListener("pointerout", out);
+    return () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerout", out);
+    };
+  }, []);
+
   /* Esc closes the drawer and the login sheet */
   useEffect(() => {
     const onKey = (e) => {
@@ -896,7 +977,7 @@ export default function Login({ onSignIn, busy, error }) {
         }}
       >
         <div className="vk-wrap vk-hero-in">
-          <Switch value={tab} onChange={setTab} />
+          <Switch tone="dark" value={tab} onChange={setTab} />
           <div className="vk-hero-main">
           <Wordmark />
           <div className="vk-hero-copy">
@@ -926,6 +1007,8 @@ export default function Login({ onSignIn, busy, error }) {
             </p>
           )}
 
+          <HeroDemo tab={tab} />
+
           <ul className="vk-stats" key={tab}>
             {HERO[tab].stats.map((st) => (
               <li key={st.label}>
@@ -945,6 +1028,18 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
       </section>
 
+
+      {/* ---------- MARQUEE ---------- */}
+      <div className="vk-marquee" aria-hidden="true">
+        <div className="vk-marquee-track">
+          {[...TICKER, ...TICKER].map(([ic, t], i) => (
+            <span key={i}>
+              <i className={`fa-solid ${ic}`} />
+              {t}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* ---------- ABOUT ---------- */}
       <section id="about" className="vk-sec vk-wrap">
@@ -971,7 +1066,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- HOW IT WORKS ---------- */}
-      <section id="how" className="vk-sec vk-wrap">
+      <section id="how" className="vk-sec vk-wrap vk-tint">
         <p className="vk-eyebrow">How it works</p>
         <Split text="From one tap to a clear answer." className="vk-h2" />
         <p className="vk-lead">Pick a tool, share only what it needs, and get an estimate you can understand.</p>
@@ -980,10 +1075,13 @@ export default function Login({ onSignIn, busy, error }) {
         </div>
 
         <ol className="vk-st-list" key={tab}>
-          {HOW[tab].steps.map(([, t, d], i) => (
+          {HOW[tab].steps.map(([ic, t, d], i) => (
             <li key={t} className="vk-st" style={{ "--i": i }}>
-              <span className="vk-st-ic">0{i + 1}</span>
+              <span className="vk-st-ic">
+                <i className={`fa-solid ${ic}`} aria-hidden="true" />
+              </span>
               <div>
+                <span className="vk-st-n">Step 0{i + 1}</span>
                 <h3>{t}</h3>
                 <p>{d}</p>
               </div>
@@ -1040,7 +1138,7 @@ export default function Login({ onSignIn, busy, error }) {
       </section>
 
       {/* ---------- PRICING ---------- */}
-      <section id="pricing" className="vk-sec vk-wrap">
+      <section id="pricing" className="vk-sec vk-wrap vk-tint">
         <p className="vk-eyebrow">Plans</p>
         <Split text="Pick a plan. Pay once." className="vk-h2" />
         <p className="vk-lead">One-time payment. No subscriptions. No hidden fees. Rank prediction is always free.</p>
@@ -1080,7 +1178,7 @@ export default function Login({ onSignIn, busy, error }) {
         <Split text="We’ve used the other KCET sites. We wanted to build something different." className="vk-h2" />
         <div className="vk-why">
           {WHY.map(([ic, t, d]) => (
-            <div key={t}>
+            <div key={t} className="vk-spot">
               <i className={`fa-solid ${ic}`} aria-hidden="true" />
               <h3>{t}</h3>
               <p>{d}</p>
@@ -1182,12 +1280,12 @@ export default function Login({ onSignIn, busy, error }) {
           want to help.
         </p>
         <div className="vk-people">
-          <div>
+          <div className="vk-spot">
             <h3>G S Samartha</h3>
             <b>Full Stack Developer</b>
             <p>Computer Science student, Bengaluru.</p>
           </div>
-          <div>
+          <div className="vk-spot">
             <h3>Jayanth D.N.</h3>
             <b>Developer &amp; KCET Mentor</b>
             <p>Computer Science student, Bengaluru. Secured approximately 6,000 rank in KCET.</p>
@@ -1215,11 +1313,13 @@ export default function Login({ onSignIn, busy, error }) {
 
       {/* ---------- FINAL CTA (no card) ---------- */}
       <section className="vk-sec vk-wrap vk-final">
-        <Split text="Ready to plan your college?" className="vk-h2" />
-        <p className="vk-final-kn" lang="kn">
-          ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
-        </p>
-        <Cta onSignIn={openLogin} busy={busy} />
+        <div className="vk-final-card vk-spot">
+          <h2 className="vk-h2">Ready to plan your college?</h2>
+          <p className="vk-final-kn" lang="kn">
+            ನಿಮ್ಮ ಭವಿಷ್ಯಕ್ಕೆ ನಮ್ಮ ಕಡೆಯಿಂದ ಒಂದು ಚಿಕ್ಕ ಸಹಾಯ.
+          </p>
+          <Cta onSignIn={openLogin} busy={busy} />
+        </div>
       </section>
 
       {/* ---------- FOOTER ---------- */}
