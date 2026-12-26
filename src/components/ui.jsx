@@ -1,0 +1,10 @@
+import { ArrowRight, ChevronRight, Info } from 'lucide-react';
+export function IconTile({icon:Icon,tone='gold',size='medium'}){return <span className={`icon-tile tone-${tone} ${size}`}><Icon aria-hidden="true" size={size==='small'?20:25} strokeWidth={1.8}/></span>}
+export function Wordmark(){return <a className="wordmark" href="#home" aria-label="VKnow Mentors home">vknow<span>.</span><small>MENTORS</small></a>}
+export function PrimaryButton({children,arrow=true,className='',...props}){return <button className={`btn primary ${className}`} {...props}>{children}{arrow&&<ArrowRight size={19} aria-hidden="true"/>}</button>}
+export function ButtonLink({href,children,primary=true,className=''}){return <a className={`btn ${primary?'primary':'secondary'} ${className}`} href={href}>{children}<ArrowRight size={18} aria-hidden="true"/></a>}
+export function ToolRow({tool}){return <a className="tool-row" href={`#${tool.id}`}><IconTile icon={tool.icon} tone={tool.tone} size="small"/><div className="tool-row-main"><strong>{tool.title}</strong><span>{tool.description}</span></div>{!tool.live&&<span className="soon-label">Soon</span>}<ChevronRight size={18} aria-hidden="true" className="row-chevron"/></a>}
+export function SectionHeading({title,action,href}){return <div className="section-heading"><h2>{title}</h2>{action&&<a href={href} className="text-link">{action}<ChevronRight size={17} aria-hidden="true"/></a>}</div>}
+export function Notice({children}){return <div className="notice"><Info aria-hidden="true" size={18}/><p>{children}</p></div>}
+export function PageTitle({title,subtitle,back}){return <header className="page-title">{back&&<a className="back-link" href={back}><ChevronRight size={17} aria-hidden="true"/> Back</a>}<h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</header>}
+export function EmptyResult({icon:Icon,title,description}){return <div className="empty-result"><span className="empty-icon"><Icon size={30} strokeWidth={1.6} aria-hidden="true"/></span><h3>{title}</h3><p>{description}</p></div>}
